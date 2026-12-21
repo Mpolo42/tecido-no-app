@@ -34,8 +34,7 @@ jobs:
         run: npm test
       - name: Audit runtime dependencies
         run: npm audit --omit=dev --audit-level=high
-      - name: Report build-tool advisories
-        continue-on-error: true
+      - name: Block high and critical build-tool advisories
         run: npm audit --audit-level=high
       - name: Build with public test configuration
         run: npm run build

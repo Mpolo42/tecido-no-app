@@ -5,7 +5,7 @@ import { createSubmissionManager } from '../src/lib/submission.js';
 const person = (overrides = {}) => ({ nome: 'Pessoa de Teste', idade: 62, termo_consentimento: true, ...overrides });
 const photo = () => ({ name: 'synthetic-test-image.jpg' });
 
-function harness({ onSubmit, onStatus, onChallenge, prepareFailure, solveDuration = 0, initialTime = 1234 } = {}) {
+function harness({ onSubmit, onStatus, onChallenge, onSolve, onWait, prepareFailure, solveDuration = 0, initialTime = 1234 } = {}) {
   const calls = [];
   const ids = [];
   const tokenIds = new Map();
@@ -24,13 +24,13 @@ function harness({ onSubmit, onStatus, onChallenge, prepareFailure, solveDuratio
       return id;
     },
     now: () => monotonicTime,
-    wait: async (milliseconds) => { waits.push(milliseconds); monotonicTime += milliseconds; },
+    wait: async (milliseconds) => { waits.push(milliseconds); await onWait?.(waits.length); monotonicTime += milliseconds; },
     preparePhoto: async (file) => {
       prepares++;
       if (prepareFailure) await prepareFailure(file, prepares);
       return file ? prepared : null;
     },
-    solve: async () => { solves++; monotonicTime += solveDuration; return 123; },
+    solve: async () => { solves++; await onSolve?.(solves); monotonicTime += solveDuration; return 123; },
     invoke: async (body) => {
       calls.push(body);
       if (body.action === 'challenge') {
@@ -189,6 +189,69 @@ test('challenge failures retain the request ID and reuse the already prepared ph
   assert.equal(fixture.prepares, 1);
   assert.equal(ofAction(fixture, 'status').length, 0);
   assert.equal(ofAction(fixture, 'submit').length, 1);
+});
+
+test('a failure before submit allows correcting both patient data and photo without reconciliation', async () => {
+  const failFirst = async (attempt) => { if (attempt === 1) throw new Error('Synthetic failure before submit'); };
+  for (const hooks of [{ onChallenge: (_body, attempt) => failFirst(attempt) }, { onSolve: failFirst }, { onWait: failFirst }]) {
+    const fixture = harness(hooks);
+    const corrected = person({ nome: 'Corrected name' });
+    await assert.rejects(fixture.manager.submit(person(), photo()), /failure before submit/);
+    assert.deepEqual(await fixture.manager.submit(corrected, null), { ok: true });
+    assert.equal(fixture.ids.length, 2);
+    assert.equal(fixture.prepares, 2);
+    assert.equal(ofAction(fixture, 'status').length, 0);
+    const [submitted] = ofAction(fixture, 'submit');
+    assert.equal(fixture.submits, 1);
+    assert.equal(submitted.patient, corrected);
+    assert.equal(submitted.photo, null);
+    assert.equal(fixture.tokenIds.get(submitted.token), fixture.ids[1]);
+  }
+});
+
+test('failure before dispatching a retry preserves the receipt of the last actually sent request', async () => {
+  let statusChecks = 0;
+  const fixture = harness({
+    onSubmit: async () => { throw new Error('Synthetic timeout after dispatch'); },
+    onStatus: async () => ({ ok: true, state: ++statusChecks === 1 ? 'unknown' : 'completed' }),
+    onWait: async (attempt) => { if (attempt === 2) throw new Error('Synthetic failure before retry dispatch'); },
+  });
+  await assert.rejects(fixture.manager.submit(person(), null), /timeout after dispatch/);
+  await assert.rejects(fixture.manager.submit(person(), null), /failure before retry dispatch/);
+  assert.deepEqual(await fixture.manager.submit(person(), null), { ok: true, alreadyReceived: true });
+  const [submission] = ofAction(fixture, 'submit');
+  assert.equal(fixture.submits, 1);
+  assert.deepEqual(ofAction(fixture, 'status').map(({ token }) => token), [submission.token, submission.token]);
+  assert.deepEqual(ofAction(fixture, 'challenge').map(({ requestId }) => requestId), [fixture.ids[0], fixture.ids[0]]);
+});
+
+test('overlapping calls cannot prepare a second request or modify the active receipt', async () => {
+  const preparation = Promise.withResolvers();
+  const dispatched = Promise.withResolvers();
+  const response = Promise.withResolvers();
+  const fixture = harness({
+    prepareFailure: async (_file, attempt) => { if (attempt === 1) await preparation.promise; },
+    onSubmit: async (_body, _id, attempt) => {
+      if (attempt === 1) { dispatched.resolve(); return response.promise; }
+      return { ok: true };
+    },
+    onStatus: async () => ({ ok: true, state: 'completed' }),
+  });
+  const samePhoto = photo();
+  const first = fixture.manager.submit(person(), samePhoto);
+  await assert.rejects(fixture.manager.submit(person(), samePhoto), /envio em andamento/);
+  assert.equal(fixture.prepares, 1);
+  assert.equal(fixture.ids.length, 0);
+  preparation.resolve();
+  await dispatched.promise;
+  await assert.rejects(fixture.manager.submit(person({ nome: 'Different person' }), null), /envio em andamento/);
+  assert.equal(fixture.ids.length, 1);
+  assert.equal(ofAction(fixture, 'status').length, 0);
+  response.reject(new Error('Synthetic timeout after dispatch'));
+  await assert.rejects(first, /timeout after dispatch/);
+  assert.deepEqual(await fixture.manager.submit(person(), samePhoto), { ok: true, alreadyReceived: true });
+  assert.equal(fixture.submits, 1);
+  assert.equal(fixture.prepares, 1);
 });
 
 test('a preparation failure creates no request identity and permits correcting the photo', async () => {

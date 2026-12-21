@@ -12,7 +12,10 @@ export default function Classificação ( ) {
                         Classificação das Feridas (Wagner)
                       </h2>
                       <p className="mt-4 text-lg text-slate-600">
-                        Identificação exata dos graus da ferida para direcionar o tratamento adequado.
+                        A equipe de saúde avalia a profundidade da lesão e os sinais de infecção ou gangrena. Uma foto sozinha não permite confirmar o grau.
+                      </p>
+                      <p className="mt-3 text-sm text-slate-600">
+                        O grau 0 descreve o pé em risco sem ferida aberta. Os exemplos abaixo mostram os graus 1 a 5.
                       </p>
                     </div>
 
@@ -31,7 +34,7 @@ export default function Classificação ( ) {
                             />
                           </div>
                           <h3 className="text-lg font-bold text-slate-900 mb-2 leading-snug">Úlcera Superficial</h3>
-                          <p className="text-sm font-semibold text-slate-800 mb-2">Pele e tecido subcutâneo afetados.</p>
+                          <p className="text-sm font-semibold text-slate-800 mb-2">Úlcera limitada às camadas superficiais.</p>
                         </div>
                         <p className="text-xs text-slate-600 leading-relaxed border-t border-slate-200 pt-3 mt-2">Ferida em camada rasa da pele, sem atingir tecidos profundos.</p>
                       </div>
@@ -64,14 +67,14 @@ export default function Classificação ( ) {
                           <div className="rounded-2xl overflow-hidden border border-slate-200 shadow-sm bg-slate-200 h-40 mb-4">
                             <img
                               src={grau3}
-                              alt="Grau 3 - Úlcera com Pus"
+                              alt="Grau 3 - Úlcera profunda com infecção"
                               className="w-full h-full object-cover"
                             />
                           </div>
-                          <h3 className="text-lg font-bold text-slate-900 mb-2 leading-snug">Úlcera com Pus</h3>
-                          <p className="text-sm font-semibold text-slate-800 mb-2">Presença de abscesso ou infecção.</p>
+                          <h3 className="text-lg font-bold text-slate-900 mb-2 leading-snug">Infecção profunda</h3>
+                          <p className="text-sm font-semibold text-slate-800 mb-2">Úlcera profunda com abscesso ou infecção no osso ou na articulação.</p>
                         </div>
-                        <p className="text-xs text-slate-600 leading-relaxed border-t border-slate-200 pt-3 mt-2">Lesão grave com pus ou infecção óssea (osteomielite).</p>
+                        <p className="text-xs text-slate-600 leading-relaxed border-t border-slate-200 pt-3 mt-2">A avaliação pode exigir exames. A presença de pus, por si só, não define o grau.</p>
                       </div>
 
                       {/* GRAU 4 */}
@@ -114,6 +117,11 @@ export default function Classificação ( ) {
 
                     </div>
                   </div>
+                  <p className="mt-6 px-4 text-center text-sm text-slate-600">
+                    <a className="underline underline-offset-4" href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3349147/#T1">
+                      Consultar referência da classificação de Wagner (em inglês)
+                    </a>
+                  </p>
                 </section>
     )
 }
