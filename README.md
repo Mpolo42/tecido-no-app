@@ -1,4 +1,4 @@
-# Tecido Nô
+# Tecido No
 
 Aplicação React/Vite de orientação sobre o pé diabético, cadastro de interessados e atendimento administrativo. Dados pessoais passam por Supabase Edge Functions; a autorização administrativa também é conferida no servidor e no banco.
 
