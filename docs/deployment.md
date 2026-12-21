@@ -22,6 +22,10 @@ Todo nome iniciado por `VITE_` entra no JavaScript público. Não crie `VITE_SUP
 
 As origens padrão incluem o domínio oficial e loopback de desenvolvimento. CORS limita o navegador, mas não autentica clientes nem substitui as cotas e a autorização. Nunca use `*` para liberar previews; inclua somente a origem exata aprovada e remova-a ao encerrar o teste.
 
+## Redefinição de senha
+
+Configure o provedor de e-mail do Supabase Auth com mínimo de 6 caracteres, letras maiúsculas e minúsculas, dígitos e símbolos, mantendo a troca segura habilitada. O formulário do site aceita de 6 a 12 caracteres e rejeita valores maiores sem cortar o texto. O teto de 12 é do formulário. A configuração do provedor define o mínimo para o projeto inteiro. O login aceita credenciais anteriores de outros comprimentos. Recomende o uso dos 12 caracteres e mantenha o segundo fator administrativo obrigatório.
+
 ## Validação antes da publicação
 
 ```sh
