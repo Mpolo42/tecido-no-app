@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
+import FootChat from '../components/FootChat';
+import PhotoHistory from '../components/PhotoHistory';
 import { useNavigate } from 'react-router-dom';
 import { Edit, FileImage, LogOut, Search, Trash2, X } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { validatePatient, formatPhone, SEX_OPTIONS, DIABETES_OPTIONS, LESION_OPTIONS, COMORBIDITY_OPTIONS } from '../lib/validation';
 
 const PAGE_SIZE = 20;
-const COLUMNS = 'id,nome,nome_social,whatsapp,sexo,idade,tipo_diabetes,comorbidades,grau_lesao,tempo_lesao,localizacao_quadrante,foto_path,foto_url,created_at,consent_version,consent_accepted_at';
+const COLUMNS = 'id,nome,nome_social,whatsapp,sexo,idade,tipo_diabetes,comorbidades,grau_lesao,tempo_lesao,localizacao_quadrante,created_at,consent_version,consent_accepted_at';
 const inputClass = 'w-full px-3 py-3 rounded-xl border-2 border-slate-300 focus:outline-indigo-600 bg-white';
 
 function NativeDialog({ title, children, onCancel, busy }) {
@@ -27,21 +29,6 @@ function NativeDialog({ title, children, onCancel, busy }) {
 function EditField({ name, label, value, onChange, error, options, ...props }) {
   const id = `edit-${name}`;
   return <div><label htmlFor={id} className="block font-semibold mb-2">{label}</label>{options ? <select id={id} name={name} value={value ?? ''} onChange={onChange} aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined} className={inputClass} {...props}><option value="">Selecione</option>{options.map((option) => <option key={option} value={option}>{option}</option>)}</select> : <input id={id} name={name} value={value ?? ''} onChange={onChange} aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined} className={inputClass} {...props} />}{error && <p id={`${id}-error`} className="text-rose-700 mt-2 text-sm">{error}</p>}</div>;
-}
-
-function photoPath(patient) {
-  let path = patient.foto_path;
-  if (!path && patient.foto_url) {
-    try {
-      const expected = new URL(import.meta.env.VITE_SUPABASE_URL);
-      const legacy = new URL(patient.foto_url);
-      const prefix = '/storage/v1/object/public/fotos-lesoes/';
-      if (legacy.origin !== expected.origin || legacy.protocol !== 'https:' || !legacy.pathname.startsWith(prefix)) return null;
-      path = decodeURIComponent(legacy.pathname.slice(prefix.length));
-    } catch { return null; }
-  }
-  if (typeof path !== 'string' || path.length > 500 || !/^[a-zA-Z0-9_./-]+$/.test(path) || path.split('/').some((part) => !part || part === '.' || part === '..')) return null;
-  return path;
 }
 
 async function adminAction(action, payload = {}) {
@@ -67,8 +54,7 @@ export default function AdminDashboard({ session }) {
   const [deleting, setDeleting] = useState(null);
   const [busy, setBusy] = useState(false);
   const [cleanupBusy, setCleanupBusy] = useState(false);
-  const [photoBusy, setPhotoBusy] = useState(null);
-  const [photoLink, setPhotoLink] = useState(null);
+  const [history, setHistory] = useState(null);
   const editForm = useRef(null);
   const navigate = useNavigate();
   const key = `${request.page}:${request.term}:${request.revision}`;
@@ -100,12 +86,6 @@ export default function AdminDashboard({ session }) {
     loadPatients();
     return () => { active = false; controller.abort(); };
   }, [request.page, request.term, request.revision, key]);
-
-  useEffect(() => {
-    if (!photoLink) return;
-    const timeout = window.setTimeout(() => setPhotoLink(null), 55_000);
-    return () => window.clearTimeout(timeout);
-  }, [photoLink]);
 
   const refresh = () => setRequest((previous) => ({ ...previous, revision: previous.revision + 1 }));
   const searchPatients = (event) => {
@@ -158,7 +138,7 @@ export default function AdminDashboard({ session }) {
     try {
       const result = await adminAction('delete', { id: deleting.id });
       setDeleting(null);
-      setNotice(result.warning ? 'Cadastro excluído. A remoção de um arquivo ficou pendente; use “Concluir limpeza de arquivos” para tentar novamente.' : 'Cadastro e arquivo associado excluídos com sucesso.');
+      setNotice(result.warning ? 'Cadastro excluído. Há arquivos pendentes. Use “Concluir limpeza de arquivos” para tentar novamente.' : 'Cadastro e vínculo excluídos. As fotos entram na fila de remoção. Para mais de 20 fotos, use “Concluir limpeza de arquivos” até terminar.');
       refresh();
     } catch (deleteError) { setError(deleteError.message); }
     finally { setBusy(false); }
@@ -174,37 +154,17 @@ export default function AdminDashboard({ session }) {
     finally { setCleanupBusy(false); }
   };
 
-  const openPhoto = async (patient) => {
-    const path = photoPath(patient);
-    if (!path || photoBusy) { if (!path) setError('O caminho da foto não é válido. Solicite a revisão desse cadastro.'); return; }
-    const popup = window.open('about:blank', '_blank');
-    if (popup) popup.opener = null;
-    setPhotoBusy(patient.id); setError(''); setPhotoLink(null);
-    try {
-      const [{ data: assurance, error: assuranceError }, { data: allowed, error: accessError }] = await Promise.all([supabase.auth.mfa.getAuthenticatorAssuranceLevel(), supabase.rpc('admin_access')]);
-      if (assuranceError || accessError || allowed !== true || assurance?.currentLevel !== 'aal2') throw new Error('auth');
-      const { data, error: signedError } = await supabase.storage.from('fotos-lesoes').createSignedUrl(path, 60);
-      if (signedError || !data?.signedUrl) throw signedError || new Error('url');
-      const signed = new URL(data.signedUrl);
-      const expected = new URL(import.meta.env.VITE_SUPABASE_URL);
-      if (signed.origin !== expected.origin || signed.protocol !== 'https:') throw new Error('url');
-      if (popup && !popup.closed) popup.location.replace(signed.href);
-      else setPhotoLink({ url: signed.href });
-    } catch { if (popup && !popup.closed) popup.close(); setError('Não foi possível abrir a foto. Confira sua conexão e autorização; tente novamente.'); }
-    finally { setPhotoBusy(null); }
-  };
-
   const patients = loading ? [] : view?.patients || [];
   const pages = Math.max(1, Math.ceil((view?.count || 0) / PAGE_SIZE));
 
   return <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8 text-slate-800">
     <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-7 bg-white p-5 rounded-2xl border border-slate-200">
       <div><h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">Painel da equipe</h1><p className="text-sm text-slate-600 mt-2">Sessão protegida: {session?.user?.email}</p></div>
+      <FootChat />
       <button type="button" disabled={busy} onClick={logout} className="flex items-center gap-2 min-h-11 px-4 py-3 border rounded-xl text-rose-700 bg-rose-50 disabled:opacity-60"><LogOut aria-hidden="true" className="w-5 h-5" />Sair da conta</button>
     </header>
     {notice && <p role="status" className="mb-5 p-4 bg-emerald-50 text-emerald-800 rounded-xl">{notice}</p>}
     {error && !editing && !deleting && <p role="alert" className="mb-5 p-4 bg-rose-50 text-rose-800 rounded-xl">{error}</p>}
-    {photoLink && <p role="status" className="mb-5 p-4 bg-indigo-50 rounded-xl">Seu navegador bloqueou a nova janela. <a href={photoLink.url} target="_blank" rel="noopener noreferrer" className="font-bold underline">Abrir foto com acesso temporário</a>. O link expira em menos de um minuto.</p>}
     <form onSubmit={searchPatients} className="mb-6 flex flex-col sm:flex-row sm:items-end gap-3">
       <div className="flex-1"><label htmlFor="patient-search" className="block font-semibold mb-2">Buscar por nome, grau da lesão ou telefone</label><input id="patient-search" type="search" maxLength={80} value={search} onChange={(event) => setSearch(event.target.value)} aria-invalid={Boolean(searchError)} aria-describedby={searchError ? 'search-error' : undefined} className={inputClass} />{searchError && <p id="search-error" role="alert" className="mt-2 text-rose-700">{searchError}</p>}</div>
       <button type="submit" className="flex justify-center gap-2 rounded-xl px-5 py-3 bg-indigo-600 text-white font-bold min-h-12"><Search aria-hidden="true" className="w-5 h-5" />Buscar</button>
@@ -215,11 +175,10 @@ export default function AdminDashboard({ session }) {
       <div role="region" aria-label="Pacientes cadastrados; role horizontalmente em telas pequenas" tabIndex={0} className="overflow-x-auto border border-slate-200 rounded-2xl bg-white focus:outline-indigo-600">
         <table className="w-full text-left min-w-[960px]"><caption className="sr-only">Pacientes, informações clínicas e ações da equipe</caption><thead className="bg-slate-100"><tr>{['Paciente', 'Contato', 'Idade / sexo', 'Diabetes', 'Lesão', 'Localização', 'Ações'].map((label) => <th key={label} scope="col" className="p-4 text-sm">{label}</th>)}</tr></thead>
           <tbody className="divide-y divide-slate-200">{patients.map((patient) => <tr key={patient.id} className="align-top hover:bg-slate-50">
-            <th scope="row" className="p-4 font-semibold"><span className="block">{patient.nome}</span>{patient.nome_social && <span className="block text-sm font-normal text-indigo-700">Nome social: {patient.nome_social}</span>}</th>
+            <th scope="row" className="p-4 font-semibold"><span className="block">{patient.nome}</span>{patient.nome_social && <span className="block text-sm font-normal text-indigo-700">Nome social: {patient.nome_social}</span>}<button type="button" onClick={() => setHistory(patient)} className="mt-2 flex gap-2 items-center min-h-11 rounded-xl py-2 px-3 text-sm font-bold bg-indigo-50 text-indigo-800 hover:bg-indigo-100"><FileImage aria-hidden="true" size={18} />Fotos e acesso</button></th>
             <td className="p-4">{patient.whatsapp && /^\d{10,11}$/.test(patient.whatsapp) ? <a href={`https://wa.me/55${patient.whatsapp}`} target="_blank" rel="noopener noreferrer" className="text-emerald-800 underline">{formatPhone(patient.whatsapp)}</a> : patient.whatsapp || 'Não informado'}</td>
             <td className="p-4">{patient.idade} anos / {patient.sexo}</td><td className="p-4">{patient.tipo_diabetes}</td><td className="p-4"><span className="font-semibold">{patient.grau_lesao}</span><span className="block text-sm text-slate-600">{patient.tempo_lesao}</span></td><td className="p-4">{patient.localizacao_quadrante}</td>
             <td className="p-3"><div className="flex gap-1 flex-wrap">
-              {(patient.foto_path || patient.foto_url) && <button type="button" onClick={() => openPhoto(patient)} disabled={photoBusy !== null} aria-label={`Ver foto de ${patient.nome}`} className="min-w-11 min-h-11 p-3 text-indigo-700 rounded-xl hover:bg-indigo-50 disabled:opacity-50"><FileImage aria-hidden="true" className="w-5 h-5" /></button>}
               <button type="button" onClick={() => openEdit(patient)} aria-label={`Editar cadastro de ${patient.nome}`} className="min-w-11 min-h-11 p-3 text-indigo-700 rounded-xl hover:bg-indigo-50"><Edit aria-hidden="true" className="w-5 h-5" /></button>
               <button type="button" onClick={() => { setDeleting(patient); setError(''); setNotice(''); }} aria-label={`Excluir cadastro de ${patient.nome}`} className="min-w-11 min-h-11 p-3 text-rose-700 rounded-xl hover:bg-rose-50"><Trash2 aria-hidden="true" className="w-5 h-5" /></button>
             </div></td>
@@ -230,6 +189,9 @@ export default function AdminDashboard({ session }) {
     </>}
     <div className="mt-8 pt-5 border-t border-slate-200 flex flex-wrap gap-4"><button type="button" onClick={refresh} disabled={loading} className="min-h-11 underline text-indigo-700 disabled:opacity-50">Atualizar lista</button><button type="button" disabled={cleanupBusy} onClick={cleanup} className="min-h-11 underline text-slate-600 disabled:opacity-50">{cleanupBusy ? 'Concluindo limpeza…' : 'Concluir limpeza de arquivos'}</button></div>
 
+    {history && <NativeDialog title={history.nome + ' · ' + history.localizacao_quadrante} onCancel={() => setHistory(null)} busy={false}>
+      <PhotoHistory id={history.id} staff />
+    </NativeDialog>}
     {editing && <NativeDialog title={discard ? 'Descartar alterações?' : 'Editar paciente'} onCancel={discard ? () => setDiscard(false) : requestCloseEdit} busy={busy}>
       {discard ? <><p className="mb-5">As alterações ainda não foram salvas.</p><div className="flex flex-wrap justify-end gap-3"><button type="button" onClick={() => setDiscard(false)} className="px-4 py-3 border rounded-xl">Continuar editando</button><button type="button" onClick={closeEdit} className="px-4 py-3 bg-rose-700 text-white rounded-xl">Descartar alterações</button></div></> : <>
         <p className="text-sm text-slate-600 mb-5">Corrija os campos destacados antes de salvar. A alteração será registrada na auditoria.</p>
@@ -253,6 +215,6 @@ export default function AdminDashboard({ session }) {
         </form>
       </>}
     </NativeDialog>}
-    {deleting && <NativeDialog title="Excluir cadastro?" onCancel={() => { if (!busy) { setDeleting(null); setError(''); } }} busy={busy}><p>Confirma a exclusão do cadastro de <strong>{deleting.nome}</strong> e da foto associada? Esta ação não pode ser desfeita.</p>{error && <p role="alert" className="mt-4 text-rose-700">{error}</p>}<div className="mt-6 flex justify-end flex-wrap gap-3"><button type="button" disabled={busy} onClick={() => { setDeleting(null); setError(''); }} className="px-4 py-3 border rounded-xl">Cancelar</button><button type="button" disabled={busy} onClick={deletePatient} className="px-4 py-3 rounded-xl bg-rose-700 text-white font-bold disabled:opacity-60">{busy ? 'Excluindo…' : 'Excluir cadastro e foto'}</button></div></NativeDialog>}
+    {deleting && <NativeDialog title="Excluir cadastro?" onCancel={() => { if (!busy) { setDeleting(null); setError(''); } }} busy={busy}><p>Confirma a exclusão do cadastro de <strong>{deleting.nome}</strong> e de todas as fotos e medições associadas? O vínculo de acesso também será removido. Esta ação não pode ser desfeita.</p>{error && <p role="alert" className="mt-4 text-rose-700">{error}</p>}<div className="mt-6 flex justify-end flex-wrap gap-3"><button type="button" disabled={busy} onClick={() => { setDeleting(null); setError(''); }} className="px-4 py-3 border rounded-xl">Cancelar</button><button type="button" disabled={busy} onClick={deletePatient} className="px-4 py-3 rounded-xl bg-rose-700 text-white font-bold disabled:opacity-60">{busy ? 'Excluindo…' : 'Excluir cadastro e fotos'}</button></div></NativeDialog>}
   </main>;
 }

@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
 import MfaChallenge from './MfaChallenge';
+
+const PatientPanel = lazy(() => import('./PatientPanel'));
 
 export default function AdminGate({ session, children }) {
   const [result, setResult] = useState(null);
@@ -16,13 +18,19 @@ export default function AdminGate({ session, children }) {
       try {
         const { data: allowed, error } = await supabase.rpc('admin_access');
         if (error) throw error;
+        let patientId;
         if (allowed !== true) {
-          if (active) setResult({ token, phase: 'denied' });
-          return;
+          const { data, error: portalError } = await supabase.rpc('my_portal');
+          if (portalError) throw portalError;
+          if (!data?.approved) {
+            if (active) setResult({ token, phase: data?.login ? 'pending' : 'denied', login: data?.login });
+            return;
+          }
+          patientId = data.patient_id;
         }
         const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
         if (assuranceError) throw assuranceError;
-        if (active) setResult({ token, phase: assurance?.currentLevel === 'aal2' ? 'ready' : 'mfa' });
+        if (active) setResult({ token, patientId, phase: assurance?.currentLevel !== 'aal2' ? 'mfa' : allowed === true ? 'ready' : patientId ? 'patient' : 'denied' });
       } catch {
         if (active) setResult({ token, phase: 'error' });
       }
@@ -43,12 +51,20 @@ export default function AdminGate({ session, children }) {
 
   if (!session) return <Navigate to="/login" replace />;
   if (!result || result.token !== token) return <p role="status" className="text-center p-12">Verificando acesso…</p>;
+  if (result.phase === 'patient') return <Suspense fallback={<p role="status" className="p-12 text-center">Abrindo acompanhamento…</p>}><PatientPanel key={result.patientId} id={result.patientId} onSignOut={signOut} exitError={exitError} /></Suspense>;
+  if (result.phase === 'pending') return <section className="max-w-lg mx-auto bg-white rounded-2xl p-6 my-10">
+    <h1 className="text-2xl font-bold">Aguardando aprovação da equipe</h1>
+    <p className="my-4">Confirme seu identificador <strong className="font-mono break-all">{result.login}</strong> diretamente com a equipe. Após a aprovação, configure o autenticador para abrir seu acompanhamento.</p>
+    <button onClick={() => { setResult(null); setAttempt(v => v + 1); }} className="rounded-xl p-3 bg-indigo-700 text-white">Verificar aprovação</button>
+    <button onClick={signOut} className="p-3 underline">Sair da conta</button>
+    {exitError && <p role="alert">{exitError}</p>}
+  </section>;
   if (result.phase === 'ready') return children;
   if (result.phase === 'mfa') return <><MfaChallenge onVerified={() => { setResult(null); setAttempt((value) => value + 1); }} onSignOut={signOut} />{exitError && <p role="alert" className="text-center text-rose-700">{exitError}</p>}</>;
   return (
     <main className="max-w-lg mx-auto p-8 my-10 bg-white rounded-2xl border border-slate-200">
       <h1 className="text-2xl font-bold">{result.phase === 'denied' ? 'Acesso não autorizado' : 'Não foi possível verificar o acesso'}</h1>
-      <p className="my-4">{result.phase === 'denied' ? 'Sua conta não está autorizada a consultar pacientes. Solicite acesso ao responsável pela aplicação.' : 'Os dados permanecem protegidos. Verifique sua conexão e tente novamente.'}</p>
+      <p className="my-4">{result.phase === 'denied' ? 'Não há vínculo ativo para esta conta. Entre em contato com a equipe para solicitar um novo convite.' : 'Os dados permanecem protegidos. Verifique sua conexão e tente novamente.'}</p>
       {exitError && <p role="alert" className="text-rose-700">{exitError}</p>}
       {result.phase === 'error' && <button onClick={() => { setResult(null); setAttempt((value) => value + 1); }} className="rounded-xl px-4 py-3 bg-indigo-600 text-white mr-3">Tentar novamente</button>}
       <button onClick={signOut} className="rounded-xl px-4 py-3 border border-slate-300">Sair da conta</button>
