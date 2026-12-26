@@ -77,7 +77,11 @@ export default function AdminDashboard({ session }) {
         if (!active) return;
         const pages = Math.max(1, Math.ceil((count || 0) / PAGE_SIZE));
         if (request.page > pages) { setRequest((previous) => ({ ...previous, page: pages })); return; }
-        setView({ key, patients: data || [], count: count || 0 });
+        const ids = (data || []).map(patient => patient.id);
+        const queue = ids.length ? await supabase.rpc('photo_review_queue', { p_ids: ids }).abortSignal(controller.signal) : null;
+        if (!active) return;
+        const reminders = new Set((queue?.data || []).map(row => String(row.patient_id)));
+        setView({ key, patients: data || [], count: count || 0, reminders, queueError: Boolean(queue?.error) });
       } catch (loadError) {
         if (!active || controller.signal.aborted) return;
         setView({ key, patients: [], count: 0, error: loadError?.code === '42501' || loadError?.status === 401 ? 'Sua autorização expirou. Saia e entre novamente.' : 'Não foi possível carregar os pacientes. Verifique a conexão e tente novamente.' });
@@ -172,10 +176,12 @@ export default function AdminDashboard({ session }) {
     </form>
     {loading ? <p role="status" className="p-12 text-center">Carregando pacientes…</p> : view?.error ? <div role="alert" className="bg-rose-50 text-rose-800 p-6 rounded-xl"><p>{view.error}</p><button type="button" onClick={refresh} className="mt-4 min-h-11 underline font-semibold">Tentar novamente</button></div> : patients.length === 0 ? <p className="p-12 text-center border rounded-2xl bg-white">{request.term ? 'Nenhum paciente corresponde à busca.' : 'Nenhum paciente cadastrado.'}</p> : <>
       <p role="status" className="mb-3 text-slate-600">{view.count} {view.count === 1 ? 'cadastro encontrado' : 'cadastros encontrados'} · Página {request.page} de {pages}</p>
+      {view.queueError && <p className="mb-3 text-amber-800" role="status">Avisos de revisão indisponíveis. Você ainda pode abrir cada histórico.</p>}
+      {view.reminders?.size > 0 && <p className="rounded-xl bg-amber-50 text-amber-950 px-4 py-3 mb-4">Há fotos de três ou mais datas para revisar nesta página. Abra “Fotos e acesso” para conferir a tendência. O aviso indica novos registros, sem classificação de gravidade.</p>}
       <div role="region" aria-label="Pacientes cadastrados; role horizontalmente em telas pequenas" tabIndex={0} className="overflow-x-auto border border-slate-200 rounded-2xl bg-white focus:outline-indigo-600">
         <table className="w-full text-left min-w-[960px]"><caption className="sr-only">Pacientes, informações clínicas e ações da equipe</caption><thead className="bg-slate-100"><tr>{['Paciente', 'Contato', 'Idade / sexo', 'Diabetes', 'Lesão', 'Localização', 'Ações'].map((label) => <th key={label} scope="col" className="p-4 text-sm">{label}</th>)}</tr></thead>
           <tbody className="divide-y divide-slate-200">{patients.map((patient) => <tr key={patient.id} className="align-top hover:bg-slate-50">
-            <th scope="row" className="p-4 font-semibold"><span className="block">{patient.nome}</span>{patient.nome_social && <span className="block text-sm font-normal text-indigo-700">Nome social: {patient.nome_social}</span>}<button type="button" onClick={() => setHistory(patient)} className="mt-2 flex gap-2 items-center min-h-11 rounded-xl py-2 px-3 text-sm font-bold bg-indigo-50 text-indigo-800 hover:bg-indigo-100"><FileImage aria-hidden="true" size={18} />Fotos e acesso</button></th>
+            <th scope="row" className="p-4 font-semibold"><span className="block">{patient.nome}</span>{patient.nome_social && <span className="block text-sm font-normal text-indigo-700">Nome social: {patient.nome_social}</span>}<button type="button" onClick={() => setHistory(patient)} className="mt-2 flex gap-2 items-center min-h-11 rounded-xl py-2 px-3 text-sm font-bold bg-indigo-50 text-indigo-800 hover:bg-indigo-100"><FileImage aria-hidden="true" size={18} />Fotos e acesso</button>{view.reminders?.has(String(patient.id)) && <span className="block text-sm mt-2 font-semibold text-amber-800">Revisar fotos</span>}</th>
             <td className="p-4">{patient.whatsapp && /^\d{10,11}$/.test(patient.whatsapp) ? <a href={`https://wa.me/55${patient.whatsapp}`} target="_blank" rel="noopener noreferrer" className="text-emerald-800 underline">{formatPhone(patient.whatsapp)}</a> : patient.whatsapp || 'Não informado'}</td>
             <td className="p-4">{patient.idade} anos / {patient.sexo}</td><td className="p-4">{patient.tipo_diabetes}</td><td className="p-4"><span className="font-semibold">{patient.grau_lesao}</span><span className="block text-sm text-slate-600">{patient.tempo_lesao}</span></td><td className="p-4">{patient.localizacao_quadrante}</td>
             <td className="p-3"><div className="flex gap-1 flex-wrap">
@@ -189,7 +195,7 @@ export default function AdminDashboard({ session }) {
     </>}
     <div className="mt-8 pt-5 border-t border-slate-200 flex flex-wrap gap-4"><button type="button" onClick={refresh} disabled={loading} className="min-h-11 underline text-indigo-700 disabled:opacity-50">Atualizar lista</button><button type="button" disabled={cleanupBusy} onClick={cleanup} className="min-h-11 underline text-slate-600 disabled:opacity-50">{cleanupBusy ? 'Concluindo limpeza…' : 'Concluir limpeza de arquivos'}</button></div>
 
-    {history && <NativeDialog title={history.nome + ' · ' + history.localizacao_quadrante} onCancel={() => setHistory(null)} busy={false}>
+    {history && <NativeDialog title={history.nome + ' · ' + history.localizacao_quadrante} onCancel={() => { setHistory(null); refresh(); }} busy={false}>
       <PhotoHistory id={history.id} staff />
     </NativeDialog>}
     {editing && <NativeDialog title={discard ? 'Descartar alterações?' : 'Editar paciente'} onCancel={discard ? () => setDiscard(false) : requestCloseEdit} busy={busy}>

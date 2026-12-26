@@ -25,7 +25,7 @@ export default function PrivacyPage() {
         </div>
         <div>
           <h2 className="text-xl font-bold text-slate-900 mb-3">Medições e orientações</h2>
-          <p>A equipe pode marcar a área aparente nas fotos com auxílio de um modelo experimental no navegador. O histórico guarda a data e a medida. A comparação não substitui o exame profissional. As fotos não são encaminhadas a serviços externos de IA.</p>
+          <p>A partir de três datas, o navegador compara automaticamente as fotos mais recentes da mesma lesão. O modelo experimental estima a área visível usando um marcador de escala. As estimativas e os contornos automáticos são temporários. O histórico guarda as fotos, as datas confirmadas e as medições feitas pela equipe. A comparação não substitui o exame profissional. As fotos não são encaminhadas a serviços externos de IA.</p>
           <p className="mt-3">O chat é educativo e automatizado. As perguntas são processadas no seu navegador e não são gravadas no cadastro nem enviadas à equipe. Não inclua dados pessoais.</p>
         </div>
         <div>
