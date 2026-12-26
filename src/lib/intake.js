@@ -24,7 +24,7 @@ async function solve(challenge, onProgress) {
   }
   throw new Error('Não foi possível verificar o envio. Tente novamente.');
 }
-async function encodePhoto(file) {
+export async function encodePhoto(file) {
   if (!file) return null;
   const problem = validatePhoto(file);
   if (problem) throw new Error(problem);

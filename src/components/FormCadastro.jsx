@@ -201,7 +201,7 @@ export default function FormCadastro({
 
               <div className="min-w-0 space-y-5 bg-slate-50/70 p-4 sm:p-5 rounded-2xl border border-slate-200">
                 <h2 className="text-base font-extrabold text-indigo-700">Foto e consentimento</h2>
-                <Field name="foto" label="Foto da ferida (opcional)" error={photoError} help="Aceitamos JPG, PNG ou WebP de até 3 MB. Evite incluir rosto, documentos ou outras pessoas na imagem.">
+                <Field name="foto" label="Foto inicial da ferida (opcional)" error={photoError} help="Depois, com a conta aprovada pela equipe, você pode adicionar mais fotos da mesma ferida. Aceitamos JPG, PNG ou WebP de até 3 MB. Evite incluir rosto, documentos ou outras pessoas na imagem.">
                   <input ref={fileInput} id="cadastro-foto" name="foto" type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFileChange} aria-invalid={Boolean(photoError)} aria-describedby={`cadastro-foto-help${photoError ? ' cadastro-foto-error' : ''}`} className="w-full min-h-11 text-sm text-slate-700 file:mr-2 file:py-3 file:px-3 file:rounded-xl file:border-0 file:text-sm file:font-bold file:bg-indigo-100 file:text-indigo-900 hover:file:bg-indigo-200 cursor-pointer" />
                 </Field>
                 {foto && (

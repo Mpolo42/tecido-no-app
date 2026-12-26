@@ -25,6 +25,7 @@ Os testes SQL ficam em `supabase/tests` e usam pgTAP em banco local descartável
 
 ## Operação
 
+- [Primeiro acesso do paciente, fotos, comparação e chat](docs/acompanhamento.md)
 - [Implantação, ambientes e administração](docs/deployment.md)
 - [Backup, restauração e resposta a incidentes](docs/restore.md)
 - [Retenção e descarte](docs/retention.md)

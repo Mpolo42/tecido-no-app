@@ -71,7 +71,7 @@ export default function App() {
       await submitPatient(data, foto, formData.website, (texto) => setMensagem({ tipo: 'info', texto }));
       setFormData(emptyForm());
       setFoto(null);
-      setMensagem({ tipo: 'sucesso', texto: 'Cadastro recebido com segurança. A equipe responsável dará continuidade ao acompanhamento.' });
+      setMensagem({ tipo: 'sucesso', texto: 'Cadastro recebido. Para enviar outras fotos e usar o chat, peça à equipe um convite. Depois, acesse “Entrar” e “Criar conta de paciente”.' });
     } catch (error) {
       setMensagem({ tipo: 'erro', texto: error.message || 'Não foi possível concluir o cadastro. Tente novamente.' });
     } finally { setLoading(false); }

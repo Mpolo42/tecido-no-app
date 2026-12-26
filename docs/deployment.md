@@ -22,6 +22,10 @@ Todo nome iniciado por `VITE_` entra no JavaScript público. Não crie `VITE_SUP
 
 As origens padrão incluem o domínio oficial e loopback de desenvolvimento. CORS limita o navegador, mas não autentica clientes nem substitui as cotas e a autorização. Nunca use `*` para liberar previews; inclua somente a origem exata aprovada e remova-a ao encerrar o teste.
 
+## Acesso de pacientes
+
+Consulte [acompanhamento](acompanhamento.md) para emissão de convites, aprovação, segundo fator e recuperação de contas com identificador.
+
 ## Redefinição de senha
 
 Configure o provedor de e-mail do Supabase Auth com mínimo de 6 caracteres, letras maiúsculas e minúsculas, dígitos e símbolos, mantendo a troca segura habilitada. O formulário do site aceita de 6 a 12 caracteres e rejeita valores maiores sem cortar o texto. O teto de 12 é do formulário. A configuração do provedor define o mínimo para o projeto inteiro. O login aceita credenciais anteriores de outros comprimentos. Recomende o uso dos 12 caracteres e mantenha o segundo fator administrativo obrigatório.
@@ -50,7 +54,7 @@ O reset apaga somente a base local indicada por `--local`. A CI executa esses co
 
 1. Registre o commit revisado e um ponto de recuperação com backup verificado de banco e arquivos. Confirme o histórico remoto de migrações; em projeto existente, reconcilie a baseline antes de aplicar novas migrações. Não marque alterações desconhecidas como aplicadas.
 2. Confirme RLS, grants e privacidade do bucket contra os testes. Aplique as migrações revisadas ao Supabase correto por uma sessão autorizada. Inspecione o plano antes de executá-lo; nunca use `db reset --linked` em produção.
-3. Publique `patient-intake` e `patient-admin` com `verify_jwt=true`. Os segredos padrão ficam no runtime. Verifique o funcionamento das funções antes de liberar o frontend.
+3. Publique `patient-intake`, `patient-admin` e `patient-portal` com `verify_jwt=true`. Os segredos padrão ficam no runtime. Verifique o funcionamento das funções antes de liberar o frontend.
 4. Configure as duas variáveis públicas no ambiente Vercel correspondente e publique o commit pela integração Git. O build é `npm run build`, instalação `npm ci --no-fund` e saída `dist`. Node.js deve usar 24.x.
 5. No Auth do Supabase, confira Site URL, lista exata de redirecionamentos de recuperação e MFA TOTP. Cadastros públicos de contas administrativas devem permanecer desabilitados. Não envie emails de teste a terceiros.
 6. Na homologação, execute um cadastro sintético com e sem imagem; teste erros, cotas e duplicação. Confirme que visitante, usuário comum e administrador sem MFA não conseguem ler, excluir ou obter fotos. Administrador com segundo fator deve conseguir apenas as ações previstas.

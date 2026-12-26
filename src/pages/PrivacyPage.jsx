@@ -8,7 +8,7 @@ export default function PrivacyPage() {
     <section aria-labelledby="titulo-privacidade" className="max-w-3xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
       <Link to="/cadastro" className="inline-flex min-h-11 items-center text-indigo-700 font-semibold underline underline-offset-4 rounded-lg">Voltar ao cadastro</Link>
       <h1 id="titulo-privacidade" className="mt-5 text-3xl sm:text-4xl font-extrabold text-slate-900">Privacidade e consentimento</h1>
-      <p className="mt-3 text-sm text-slate-600">Versão {CONSENT_VERSION}</p>
+      <p className="mt-3 text-sm text-slate-600">Consentimento do cadastro inicial de {CONSENT_VERSION.split('-').reverse().join('/')} · Aviso de acompanhamento de 26/12/2026</p>
       <div className="mt-8 space-y-8 text-base leading-relaxed text-slate-700">
         <div>
           <h2 className="text-xl font-bold text-slate-900 mb-3">Para que serve o cadastro</h2>
@@ -17,11 +17,16 @@ export default function PrivacyPage() {
         <div>
           <h2 className="text-xl font-bold text-slate-900 mb-3">Quais informações são solicitadas</h2>
           <p>O formulário solicita nome, telefone, sexo, idade, tipo de diabetes e informações sobre a lesão. Nome social, comorbidades e foto são opcionais.</p>
-          <p className="mt-3">A foto, quando anexada, integra os dados de acompanhamento. Você pode concluir o cadastro sem foto. Evite incluir rosto, documentos ou outras pessoas na imagem.</p>
+          <p className="mt-3">A foto inicial e as imagens que você adicionar depois fazem parte do histórico de uma mesma lesão. Você pode concluir o cadastro sem foto. Evite incluir rosto, documentos ou outras pessoas na imagem.</p>
         </div>
         <div>
           <h2 className="text-xl font-bold text-slate-900 mb-3">Quem pode acessar</h2>
-          <p>O acesso aos cadastros e às fotos é destinado à equipe autorizada responsável pelo acompanhamento dos pacientes.</p>
+          <p>A equipe autorizada acessa os cadastros e as fotos. Com uma conta vinculada pela equipe e confirmação em duas etapas, você pode ver e acrescentar fotos apenas no seu histórico. A equipe pode revogar esse acesso.</p>
+        </div>
+        <div>
+          <h2 className="text-xl font-bold text-slate-900 mb-3">Medições e orientações</h2>
+          <p>A equipe pode marcar a área aparente nas fotos com auxílio de um modelo experimental no navegador. O histórico guarda a data e a medida. A comparação não substitui o exame profissional. As fotos não são encaminhadas a serviços externos de IA.</p>
+          <p className="mt-3">O chat é educativo e automatizado. As perguntas são processadas no seu navegador e não são gravadas no cadastro nem enviadas à equipe. Não inclua dados pessoais.</p>
         </div>
         <div>
           <h2 className="text-xl font-bold text-slate-900 mb-3">O que você autoriza</h2>

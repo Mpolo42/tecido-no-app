@@ -55,3 +55,6 @@ entrypoint = "./functions/patient-intake/index.ts"
 [functions.patient-admin]
 verify_jwt = true
 entrypoint = "./functions/patient-admin/index.ts"
+[functions.patient-portal]
+verify_jwt = true
+entrypoint = "./functions/patient-portal/index.ts"
