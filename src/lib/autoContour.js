@@ -44,7 +44,7 @@ function cluster(samples, ring, core) {
   if (gap < 24 ** 2 || gap - (inner[3] - outer[3]) ** 2 < 15 ** 2) return null;
   for (const p of samples) p.score = (distance(p, outer) - distance(p, inner)) / gap;
   if (ring.filter(p => p.score > -0.3).length > ring.length * 0.04) return null;
-  return gap;
+  return { gap, inner, outer };
 }
 
 function segment(grid, samples, stride) {
@@ -117,7 +117,17 @@ function trace(grid, cells, stride, step, gap) {
   } while (cursor !== first);
   if (edges.size || points.length < 4) return null;
   const center = { x: x / cells.length * step, y: y / cells.length * step };
-  return { areaPx: cells.length * step ** 2, points, center };
+  // Principal-axis elongation from area moments, independent of roll and zoom.
+  let xx = 0, xy = 0, yy = 0;
+  for (const i of cells) {
+    const dx = i % stride + 0.5 - x / cells.length;
+    const dy = Math.floor(i / stride) + 0.5 - y / cells.length;
+    xx += dx * dx;
+    xy += dx * dy;
+    yy += dy * dy;
+  }
+  const elongation = Math.hypot(xx - yy, 2 * xy) / (xx + yy);
+  return { areaPx: cells.length * step ** 2, points, center, elongation };
 }
 
 /**
@@ -126,17 +136,27 @@ function trace(grid, cells, stride, step, gap) {
  * Any unsupported input or ambiguous segmentation returns null.
  */
 export function detectContour(image, scale) {
+  if (!scale) return null;
+  return segmentFrame(image, scale);
+}
+
+// Explicit entry point for a relative comparison. No invented pixels/cm.
+export function detectVisualContour(image) {
+  return segmentFrame(image, null);
+}
+
+function segmentFrame(image, scale) {
   const { data, width, height } = image ?? {};
   const { center, sizePx, pixelsPerCm } = scale ?? {};
   if (!Number.isInteger(width) || !Number.isInteger(height)) return null;
   const side = Math.min(width, height);
   if (side < 160 || Math.max(width, height) > 800
-    || !(data instanceof Uint8ClampedArray) || data.length !== width * height * 4
-    || !Number.isFinite(center?.x) || !Number.isFinite(center?.y) || !Number.isFinite(sizePx)
+    || !(data instanceof Uint8ClampedArray) || data.length !== width * height * 4) return null;
+  if (scale && (!Number.isFinite(center?.x) || !Number.isFinite(center?.y) || !Number.isFinite(sizePx)
     || !Number.isFinite(pixelsPerCm) || pixelsPerCm <= 0 || sizePx < 12 || sizePx > side * 0.45
     || Math.abs(sizePx - 2 * pixelsPerCm) > sizePx * 0.12
     || center.x < sizePx / 2 || center.y < sizePx / 2
-    || center.x > width - sizePx / 2 || center.y > height - sizePx / 2) return null;
+    || center.x > width - sizePx / 2 || center.y > height - sizePx / 2)) return null;
   const step = Math.ceil(Math.max(width, height) / MAX_GRID);
   const stride = Math.floor(width / step), rows = Math.floor(height / step);
   const grid = new Array(stride * rows), samples = [], ring = [], core = [];
@@ -146,7 +166,7 @@ export function detectContour(image, scale) {
       const cx = (x + 0.5) * step, cy = (y + 0.5) * step;
       const radius2 = ((cx - width / 2) ** 2 + (cy - height / 2) ** 2) / side ** 2;
       // Exclude the complete 28 mm paper, including the rotated white corners.
-      if (radius2 > 0.465 ** 2 || (cx - center.x) ** 2 + (cy - center.y) ** 2 < (sizePx + step) ** 2) continue;
+      if (radius2 > 0.465 ** 2 || (scale && (cx - center.x) ** 2 + (cy - center.y) ** 2 < (sizePx + step) ** 2)) continue;
       let r = 0, g = 0, b = 0;
       for (let dy = 0; dy < step; dy++) {
         let j = ((y * step + dy) * width + x * step) * 4;
@@ -168,11 +188,12 @@ export function detectContour(image, scale) {
     }
   }
   if (!samples.length || clipped > samples.length * 0.025) return null;
-  const gap = cluster(samples, ring, core);
-  if (!gap) return null;
+  const model = cluster(samples, ring, core);
+  if (!model) return null;
   const cells = segment(grid, samples, stride);
   if (!cells) return null;
-  const result = trace(grid, cells, stride, step, gap);
+  const result = trace(grid, cells, stride, step, model.gap);
   if (!result || Math.hypot(result.center.x - width / 2, result.center.y - height / 2) > side * 0.17) return null;
-  return result;
+  const contrast = model.inner.slice(0,3).map((v,i) => v - model.outer[i]);
+  return { ...result, contrast, surround: model.outer };
 }

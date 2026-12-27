@@ -8,6 +8,7 @@ import { trend } from '../lib/woundTrend';
 import { ManageAccess } from './PortalAccess';
 import { latestSeries } from '../lib/automaticSeries';
 import AutomaticComparison from './AutomaticComparison';
+import CameraButton from './CameraButton';
 import PhotoGuide from './PhotoGuide';
 
 const WoundMeasure = lazy(() => import('./WoundMeasure'));
@@ -61,7 +62,9 @@ function ManualEvolution({ photos }) {
   </section>;
 }
 
-function Upload({ id, done, cancel }) {
+function Upload({ id, previousId, done, cancel }) {
+  const filePicker = useRef(null);
+  const consent = useRef(null);
   const [file, setFile] = useState(null);
   const [date, setDate] = useState(today);
   const [busy, setBusy] = useState(false);
@@ -80,17 +83,23 @@ function Upload({ id, done, cancel }) {
   }
   return <form className="space-y-4" onSubmit={submit}>
     <h3 className="text-xl font-bold">Adicionar foto</h3>
-    <p>Centralize a mesma ferida e deixe o marcador de 2 cm visível ao lado, sem tocar na lesão. Não remova curativos para fotografar. A comparação é automática a partir da terceira data.</p>
+    <p>Centralize a mesma ferida e deixe a pele ao redor visível. O marcador de 2 cm é opcional. Não toque na lesão nem retire curativos para fotografar.</p>
     <PhotoGuide />
-    <label className="block font-semibold">Data da foto<input type="date" min="1900-01-01" max={today()} required disabled={busy} value={date} onChange={e => setDate(e.target.value)} className="block w-full min-w-0 border-2 border-slate-300 rounded-xl mt-1 px-3 py-3" /></label>
-    <label className="block font-semibold">Foto da mesma lesão
-      <input type="file" required disabled={busy} accept="image/jpeg,image/png,image/webp" onChange={e => {
+    <label className="block font-semibold">Data da foto<input type="date" min="1900-01-01" max={today()} required disabled={busy} value={date} onChange={e => { setDate(e.target.value); if (consent.current) consent.current.checked = false; }} className="block w-full min-w-0 border-2 border-slate-300 rounded-xl mt-1 px-3 py-3" /></label>
+    <CameraButton disabled={busy} previousId={previousId} onCapture={next => {
+      if (filePicker.current) filePicker.current.value = '';
+      if (consent.current) consent.current.checked = false;
+      setFile(next); setDate(today()); setError(validatePhoto(next) || '');
+    }} />
+    <label className="block font-semibold">Ou selecione uma foto do aparelho
+      <input ref={filePicker} type="file" required={!preview} disabled={busy} accept="image/jpeg,image/png,image/webp" onChange={e => {
+        if (consent.current) consent.current.checked = false;
         const next = e.target.files?.[0]; setFile(next); setError(validatePhoto(next) || '');
       }} className="block mt-1 py-3 w-full text-sm file:rounded-lg file:bg-indigo-50 file:text-indigo-900 file:p-3 file:mr-2" />
     </label>
     <p className="text-sm text-slate-600">JPG, PNG ou WebP de até 3 MB. Evite rostos, nomes e documentos.</p>
-    {preview && <LocalPreview file={preview} />}
-    <label className="flex gap-3 items-start"><input type="checkbox" required disabled={busy} className="mt-1 size-5 shrink-0" />Confirmo a data e o envio desta foto da mesma ferida para acompanhamento pela equipe.</label>
+    {preview && <><LocalPreview file={preview} /><p className="text-sm text-slate-700">Confira a prévia e a data antes de salvar. Para refazer a foto, abra a câmera novamente.</p></>}
+    <label className="flex gap-3 items-start"><input ref={consent} type="checkbox" required disabled={busy} className="mt-1 size-5 shrink-0" />Confirmo a data e o envio desta foto da mesma ferida para acompanhamento pela equipe.</label>
     {error && <p role="alert" className="text-rose-800">{error}</p>}
     <div className="flex flex-wrap gap-3">
       <button disabled={busy || !preview} className={primary}>{busy ? 'Enviando…' : 'Salvar foto'}</button>
@@ -200,7 +209,7 @@ export default function PhotoHistory({ id, staff = false }) {
   const photos = result?.photos;
   return <div className="space-y-5">
     {staff && !mode && <ManageAccess id={id} />}
-    {mode === 'upload' ? <Upload id={id} done={done} cancel={() => change(null)} /> :
+    {mode === 'upload' ? <Upload id={id} previousId={photos?.[0]?.id} done={done} cancel={() => change(null)} /> :
       mode ? <Viewer photo={mode} staff={staff} done={done} cancel={() => change(null)} /> : <>
         <div className="flex flex-wrap items-center gap-3 justify-between">
           <h2 className="font-extrabold text-xl">Histórico de fotos</h2>
