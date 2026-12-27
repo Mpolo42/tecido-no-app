@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import CameraButton from './CameraButton';
 import { Link } from 'react-router-dom';
 import { UserPlus, CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
 import {
@@ -201,7 +202,12 @@ export default function FormCadastro({
 
               <div className="min-w-0 space-y-5 bg-slate-50/70 p-4 sm:p-5 rounded-2xl border border-slate-200">
                 <h2 className="text-base font-extrabold text-indigo-700">Foto e consentimento</h2>
-                <p className="text-sm text-slate-700 mb-3">Para a comparação automática, centralize uma única ferida e coloque ao lado o <a href="/marcador-tecido-no.pdf" target="_blank" rel="noopener noreferrer" className="underline font-bold text-indigo-800">marcador de 2 cm (PDF)</a>, no mesmo plano e sem tocar na lesão. Não remova curativos para fotografar.</p>
+                <p className="text-sm text-slate-700 mb-3">Centralize uma única ferida e deixe a pele ao redor visível. O <a href="/marcador-tecido-no.pdf" target="_blank" rel="noopener noreferrer" className="underline font-bold text-indigo-800">marcador de 2 cm (PDF)</a> é opcional. Sem ele, a comparação é apenas visual. Não toque na lesão nem retire curativos para fotografar.</p>
+                <CameraButton disabled={loading} onCapture={file => {
+                  if (fileInput.current) fileInput.current.value = '';
+                  setPhotoError(validatePhoto(file) || '');
+                  setFoto(file);
+                }} />
                 <Field name="foto" label="Foto inicial da ferida (opcional)" error={photoError} help="Depois, com a conta aprovada pela equipe, você pode adicionar mais fotos da mesma ferida. Aceitamos JPG, PNG ou WebP de até 3 MB. Evite incluir rosto, documentos ou outras pessoas na imagem.">
                   <input ref={fileInput} id="cadastro-foto" name="foto" type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFileChange} aria-invalid={Boolean(photoError)} aria-describedby={`cadastro-foto-help${photoError ? ' cadastro-foto-error' : ''}`} className="w-full min-h-11 text-sm text-slate-700 file:mr-2 file:py-3 file:px-3 file:rounded-xl file:border-0 file:text-sm file:font-bold file:bg-indigo-100 file:text-indigo-900 hover:file:bg-indigo-200 cursor-pointer" />
                 </Field>

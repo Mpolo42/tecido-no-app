@@ -8,7 +8,7 @@ export default function PrivacyPage() {
     <section aria-labelledby="titulo-privacidade" className="max-w-3xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
       <Link to="/cadastro" className="inline-flex min-h-11 items-center text-indigo-700 font-semibold underline underline-offset-4 rounded-lg">Voltar ao cadastro</Link>
       <h1 id="titulo-privacidade" className="mt-5 text-3xl sm:text-4xl font-extrabold text-slate-900">Privacidade e consentimento</h1>
-      <p className="mt-3 text-sm text-slate-600">Consentimento do cadastro inicial de {CONSENT_VERSION.split('-').reverse().join('/')} · Aviso de acompanhamento de 26/12/2026</p>
+      <p className="mt-3 text-sm text-slate-600">Consentimento do cadastro inicial de {CONSENT_VERSION.split('-').reverse().join('/')} · Aviso de acompanhamento de 27/12/2026</p>
       <div className="mt-8 space-y-8 text-base leading-relaxed text-slate-700">
         <div>
           <h2 className="text-xl font-bold text-slate-900 mb-3">Para que serve o cadastro</h2>
@@ -25,7 +25,8 @@ export default function PrivacyPage() {
         </div>
         <div>
           <h2 className="text-xl font-bold text-slate-900 mb-3">Medições e orientações</h2>
-          <p>A partir de três datas, o navegador compara automaticamente as fotos mais recentes da mesma lesão. O modelo experimental estima a área visível usando um marcador de escala. As estimativas e os contornos automáticos são temporários. O histórico guarda as fotos, as datas confirmadas e as medições feitas pela equipe. A comparação não substitui o exame profissional. As fotos não são encaminhadas a serviços externos de IA.</p>
+          <p>A partir de três datas, o navegador compara automaticamente as fotos mais recentes da mesma lesão. Quando identifica o marcador de 2 cm nas três fotos, o modelo experimental estima a área aparente. Sem a escala completa, o navegador tenta alinhar detalhes da pele ao redor para comparar a aparência sem calcular medidas físicas. As estimativas e os contornos automáticos são temporários. O histórico guarda as fotos, as datas confirmadas e as medições feitas pela equipe. A comparação não substitui o exame profissional. As fotos não são encaminhadas a serviços externos de IA.</p>
+          <p className="mt-3">A câmera guiada só abre por sua escolha. Usa vídeo local, sem áudio. A sobreposição opcional de uma foto anterior serve apenas de referência e não aparece na captura. A foto é enviada ao salvar ou concluir o cadastro.</p>
           <p className="mt-3">O chat é educativo e automatizado. As perguntas são processadas no seu navegador e não são gravadas no cadastro nem enviadas à equipe. Não inclua dados pessoais.</p>
         </div>
         <div>

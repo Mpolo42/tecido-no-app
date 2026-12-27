@@ -21,7 +21,7 @@ export async function measurePrivatePhoto(photo, signal) {
     signal.throwIfAborted();
     const result = analyzeFrame(frame);
     if (result.issue) return result;
-    const { points, area } = result;
+    const { points } = result;
     ctx.beginPath();
     points.forEach(({x,y}, i) => i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
     ctx.closePath();
@@ -33,7 +33,7 @@ export async function measurePrivatePhoto(photo, signal) {
     ctx.lineWidth *= 0.5;
     ctx.stroke();
     return {
-      area,
+      ...result, width, height, data: frame.data,
       fingerprint: Array.from(new Uint8Array(digest)).join('-'),
       thumbnail: canvas.toDataURL('image/jpeg', 0.86),
     };
