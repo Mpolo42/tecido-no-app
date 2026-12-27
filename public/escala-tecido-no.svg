@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="28mm" height="28mm" viewBox="0 0 28 28" role="img">
+  <title>Referência de 2 cm para o Tecido-NO</title>
+  <desc>Imprima em tamanho real sem ajuste. Confira com uma régua se cada lado externo preto mede exatamente 20 mm. Preserve toda a margem branca de 4 mm.</desc>
+  <rect width="28" height="28" fill="#fff"/>
+  <rect x="4" y="4" width="20" height="20" fill="#000"/>
+  <rect x="7" y="7" width="14" height="14" fill="#fff"/>
+  <rect x="11" y="11" width="6" height="6" fill="#000"/>
+</svg>

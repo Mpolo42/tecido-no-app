@@ -2,12 +2,12 @@
  * Planimetria 2D e regressão experimental local da área APARENTE de uma lesão.
  * Nenhuma função lê imagens, usa rede, armazena dados ou reconhece o contorno.
  * O chamador deve garantir que as fotos sejam da mesma lesão, com referência
- * real de 1 cm junto à lesão e no mesmo plano, câmera aproximadamente normal à
+ * real de 1 ou 2 cm junto à lesão e no mesmo plano, câmera aproximadamente normal à
  * superfície e técnica comparável entre datas. Uma referência linear não corrige
  * perspectiva, curvatura, profundidade, recortes ou erro de anotação.
  *
  * estimateArea usa a fórmula do polígono (shoelace), convertendo pixels² pelo
- * quadrado da distância em pixels dos dois pontos que representam 1 cm.
+ * quadrado da distância em pixels dos dois pontos dividida pelo comprimento real em centímetros.
  * Coordenadas são da imagem original, com bordas 0..width e 0..height inclusivas.
  * Aceita fechamento explícito (último ponto igual ao primeiro), sem modificar
  * a entrada. Limites técnicos: até 1.000 vértices e dimensões até 1.000.000 px;
@@ -96,7 +96,8 @@ function intersects(a, b, c, d) {
 }
 
 /** @returns {number} Área aparente em cm²; lança Error em português se inválida. */
-export function estimateArea(points, scale, width, height) {
+export function estimateArea(points, scale, width, height, referenceCm = 1) {
+  if (![1, 2].includes(referenceCm)) throw new Error('Escolha uma referência de 1 ou 2 cm.');
   if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1
     || width > MAX_DIMENSION || height > MAX_DIMENSION) {
     throw new Error('Informe dimensões inteiras válidas da imagem original.');
@@ -110,12 +111,12 @@ export function estimateArea(points, scale, width, height) {
     throw new Error('O contorno precisa ter pelo menos três vértices distintos e até 1.000 pontos.');
   }
   if (!Array.isArray(scale) || scale.length !== 2) {
-    throw new Error('Marque exatamente dois pontos correspondentes à referência real de 1 cm.');
+    throw new Error('Marque exatamente dois pontos correspondentes à referência selecionada.');
   }
   const ruler = scale.map((point) => validatePoint(point, width, height));
-  const pixelsPerCm = Math.hypot(ruler[1].x - ruler[0].x, ruler[1].y - ruler[0].y);
+  const pixelsPerCm = Math.hypot(ruler[1].x - ruler[0].x, ruler[1].y - ruler[0].y) / referenceCm;
   if (pixelsPerCm < 10) {
-    throw new Error('A referência de 1 cm está curta demais na imagem. Use pelo menos 10 pixels e confira a marcação.');
+    throw new Error('A referência está curta demais na imagem. Use pelo menos 10 pixels por centímetro e confira a marcação.');
   }
   for (let i = 0; i < polygon.length; i++) {
     const previous = polygon[(i + polygon.length - 1) % polygon.length];

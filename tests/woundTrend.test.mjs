@@ -230,3 +230,9 @@ test('rejects invalid row shape, invalid areas and unbounded local workloads', (
   assert.throws(() => trend(Array.from({ length: 501 }, () => ({ date: '2024-01-01', area: 1 }))), /500/);
   assert.throws(() => trend(rows(Array(121).fill(1))), /120 datas/);
 });
+
+test('a 2 cm marker and 1 cm ruler give the same area on the same photograph', () => {
+  approximate(estimateArea(square,[point(0,0),point(20,0)],100,100,2),4);
+  approximate(estimateArea(square,[point(0,0),point(10,0)],100,100,1),4);
+  assert.throws(() => estimateArea(square,ruler,100,100,3));
+});

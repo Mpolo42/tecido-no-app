@@ -1,8 +1,8 @@
 import { supabase } from '../supabaseClient';
 
 export const showCode = code => code?.match(/.{1,4}/g)?.join('-') || '';
-export async function portalRequest(body) {
-  const { data, error, response } = await supabase.functions.invoke('patient-portal', { body });
+export async function portalRequest(body, signal) {
+  const { data, error, response } = await supabase.functions.invoke('patient-portal', { body, signal });
   if (error) {
     let message = 'Não foi possível confirmar a operação. Verifique a conexão e tente novamente.';
     try { message = (await error.context.json()).message || message; } catch { /* Use fallback. */ }

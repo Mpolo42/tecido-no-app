@@ -27,6 +27,7 @@ function MeasurementEditor({ src, initialDate, onSave, onCancel, busy }) {
   const [image, setImage] = useState({ width: 0, height: 0, failed: false });
   const [date, setDate] = useState(typeof initialDate === 'string' ? initialDate.slice(0, 10) : '');
   const [dateTouched, setDateTouched] = useState(false);
+  const [reference, setReference] = useState(2);
   const [scale, setScale] = useState([]);
   const [points, setPoints] = useState([]);
   const [closed, setClosed] = useState(false);
@@ -46,7 +47,7 @@ function MeasurementEditor({ src, initialDate, onSave, onCancel, busy }) {
   const radius = Math.max(image.width, image.height) / 110;
 
   function calculateArea(contour = points) {
-    const area = estimateArea(contour, scale, image.width, image.height);
+    const area = estimateArea(contour, scale, image.width, image.height, reference);
     if (typeof area !== 'number' || !Number.isFinite(area) || area <= 0) throw new Error('Não foi possível estimar uma área válida. Confira a escala e o contorno.');
     return area;
   }
@@ -163,7 +164,7 @@ function MeasurementEditor({ src, initialDate, onSave, onCancel, busy }) {
     setPoints([]);
     setCursor(null);
     setManualBackup(null);
-    setNotice('Marcações reiniciadas. Marque os dois pontos da referência de 1 cm.');
+    setNotice('Marcações reiniciadas. Marque os dois pontos da referência selecionada.');
   }
 
   function finishContour() {
@@ -235,7 +236,7 @@ function MeasurementEditor({ src, initialDate, onSave, onCancel, busy }) {
     </g>);
   }
 
-  const status = !ready ? 'Aguardando a fotografia.' : scale.length < 2 ? `Escala: ${scale.length} de 2 pontos. Marque as extremidades de uma referência visível de 1 cm.` : closed ? 'Contorno concluído. Revise o resultado e as confirmações.' : `Escala definida. Contorno com ${points.length} ponto${points.length === 1 ? '' : 's'}; são necessários pelo menos 3. Marque a borda em sequência e conclua.`;
+  const status = !ready ? 'Aguardando a fotografia.' : scale.length < 2 ? `Escala: ${scale.length} de 2 pontos. Marque as extremidades de uma referência visível de ${reference} cm.` : closed ? 'Contorno concluído. Revise o resultado e as confirmações.' : `Escala definida. Contorno com ${points.length} ponto${points.length === 1 ? '' : 's'}; são necessários pelo menos 3. Marque a borda em sequência e conclua.`;
 
   return <form onSubmit={save} noValidate aria-labelledby={`${id}-title`} aria-busy={working} className="space-y-5 text-slate-900">
     <div>
@@ -249,8 +250,15 @@ function MeasurementEditor({ src, initialDate, onSave, onCancel, busy }) {
       <p id={`${id}-date-help`} className={`text-sm ${dateTouched && !validDate ? 'font-semibold text-rose-700' : 'text-slate-600'}`}>{dateTouched && !validDate ? 'Informe a data real de captura, sem data futura.' : 'Use a data em que a fotografia foi feita, que pode ser diferente da data de envio.'}</p>
     </fieldset>
 
+    <label className="block font-semibold">Comprimento de referência
+      <select disabled={working || scale.length > 0} value={reference} onChange={e => setReference(Number(e.target.value))} className="block w-full rounded-xl p-3 mt-2 border border-slate-300">
+        <option value="2">2 cm · lado externo preto do marcador</option>
+        <option value="1">1 cm · intervalo de uma régua</option>
+      </select>
+      {scale.length > 0 && <span className="block mt-1 text-sm text-slate-600 font-normal">Reinicie a marcação para trocar a referência.</span>}
+    </label>
     <ol className="grid gap-2 text-sm sm:grid-cols-2" aria-label="Etapas da marcação">
-      <li className={`rounded-xl border p-3 ${scale.length < 2 ? 'border-amber-400 bg-amber-50' : 'border-slate-200 bg-slate-50'}`}><strong>1. Escala de 1 cm</strong><br />Marque dois pontos na referência visível, no mesmo plano da lesão e sem contato com ela. Se a referência não estiver na foto, não estime a escala.</li>
+      <li className={`rounded-xl border p-3 ${scale.length < 2 ? 'border-amber-400 bg-amber-50' : 'border-slate-200 bg-slate-50'}`}><strong>1. Escala de {reference} cm</strong><br />Marque dois pontos na referência visível, no mesmo plano da lesão e sem contato com ela. Se a referência não estiver na foto, não estime a escala.</li>
       <li className={`rounded-xl border p-3 ${scale.length === 2 ? 'border-indigo-300 bg-indigo-50' : 'border-slate-200 bg-slate-50'}`}><strong>2. Contorno da lesão</strong><br />Toque ou clique na borda, em sequência ao redor da lesão. Use “Concluir contorno” para ligar o último ponto ao primeiro.</li>
     </ol>
 
@@ -302,7 +310,7 @@ function MeasurementEditor({ src, initialDate, onSave, onCancel, busy }) {
     <fieldset disabled={working || !closed || area === null} className="space-y-3 rounded-xl border border-slate-300 p-4 disabled:opacity-60">
       <legend className="px-1 font-bold">Conferência do profissional — todas obrigatórias</legend>
       {[
-        ['scale', 'Conferi que a referência representa 1 cm, está no mesmo plano da lesão e não está em contato com ela.'],
+        ['scale', `Conferi que a referência representa ${reference} cm, está no mesmo plano da lesão e não está em contato com ela.`],
         ['lesion', 'Conferi que esta foto é da mesma lesão acompanhada e revisei todo o contorno, inclusive qualquer sugestão aplicada.'],
         ['date', 'Conferi que a data informada é a data real de captura da fotografia.'],
       ].map(([name, label]) => <label key={name} className="flex min-h-11 cursor-pointer items-start gap-3 text-sm leading-relaxed">

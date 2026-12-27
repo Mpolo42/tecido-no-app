@@ -6,6 +6,10 @@ import { encodePhoto } from '../lib/intake';
 import { portalRequest } from '../lib/portal';
 import { trend } from '../lib/woundTrend';
 import { ManageAccess } from './PortalAccess';
+import { latestSeries } from '../lib/automaticSeries';
+import AutomaticComparison from './AutomaticComparison';
+import PhotoGuide from './PhotoGuide';
+
 const WoundMeasure = lazy(() => import('./WoundMeasure'));
 
 const primary = 'inline-flex justify-center items-center gap-2 min-h-11 rounded-xl px-4 py-3 font-bold bg-indigo-700 hover:bg-indigo-800 text-white disabled:opacity-50';
@@ -16,6 +20,18 @@ const areaText = area => area < 0.01 ? '< 0,01 cm²' : area.toLocaleString('pt-B
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 
 function Evolution({ photos }) {
+  const series = useMemo(() => latestSeries(photos), [photos]);
+  const reviewed = series.length === 3 && series.every(photo => photo.area_cm2 != null);
+  const hasOriginal = photos.some(photo => photo.original && !photo.captured_on);
+  return <>
+    {hasOriginal && <p className="rounded-xl bg-amber-50 p-3 text-amber-950">A foto inicial está sem data. Abra essa foto em “Ver foto” e confirme quando foi tirada para incluí-la.</p>}
+    {reviewed ? <ManualEvolution photos={photos} /> :
+      <AutomaticComparison key={series.map(photo => photo.id).join(',')} series={series} />}
+    <PhotoGuide />
+  </>;
+}
+
+function ManualEvolution({ photos }) {
   const result = useMemo(() => {
     const measured = photos.filter(item => item.captured_on && item.area_cm2 != null);
     const dates = [...new Set(measured.map(item => item.captured_on))].slice(0, 30);
@@ -24,12 +40,10 @@ function Evolution({ photos }) {
     return trend(rows.map(item => ({ date: item.captured_on, area: Number(item.area_cm2) })));
   }, [photos]);
   if (!result) return <p>Há muitas medições no período. Consulte o histórico com a equipe.</p>;
-  const ready = result.count >= 3;
   const pending = photos.some(item => !item.area_cm2 && (!item.captured_on || item.captured_on >= result.endDate));
   return <section className="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-2">
-    <p className="text-sm text-indigo-800 font-semibold">Comparação experimental · {result.count} {result.count === 1 ? 'data medida' : 'datas medidas'}</p>
+    <p className="text-sm text-indigo-800 font-semibold">Medições da equipe · {result.count} {result.count === 1 ? 'data medida' : 'datas medidas'}</p>
     <h3 className="text-xl font-bold text-slate-950">{titles[result.status]}</h3>
-    {ready ? <>
       <div className="grid grid-cols-2 gap-3 py-1">
         {[[result.startDate, result.firstAreaCm2],[result.endDate,result.lastAreaCm2]].map(([day, area]) =>
           <div key={day} className="rounded-xl bg-white p-3 border border-slate-200">
@@ -43,10 +57,6 @@ function Evolution({ photos }) {
       <details className="text-sm"><summary className="cursor-pointer py-2 font-semibold text-indigo-800">Como é feita a comparação?</summary>
         O cálculo usa até as 30 datas medidas mais recentes da mesma lesão, com a mediana de cada dia. Uma regressão de Theil–Sen estima a tendência e verifica se ela muda ao retirar uma data. Se houver muita variação, o resultado fica inconclusivo. Os limites do modelo são experimentais, sem validação clínica.
       </details>
-    </> : <>
-      <progress className="w-full h-2 accent-indigo-600" value={result.count} max={3} aria-label="Datas medidas para comparação" />
-      <p>São necessárias fotos da mesma ferida em pelo menos três datas diferentes. A equipe precisa confirmar a data e medir o contorno com uma escala de 1 cm visível em cada imagem.</p>
-    </>}
     <p className="text-sm text-slate-700">A área pode diminuir mesmo quando há complicações. Uma foto não avalia a profundidade, a circulação ou a presença de infecção. Não espere a próxima foto para procurar atendimento.</p>
   </section>;
 }
@@ -70,7 +80,8 @@ function Upload({ id, done, cancel }) {
   }
   return <form className="space-y-4" onSubmit={submit}>
     <h3 className="text-xl font-bold">Adicionar foto</h3>
-    <p>Use a mesma posição e iluminação, com a câmera de frente. Para medir, a equipe precisa de uma escala ao lado da ferida, no mesmo plano. Não toque na ferida nem remova curativos para fotografar. Siga a orientação da equipe.</p>
+    <p>Centralize a mesma ferida e deixe o marcador de 2 cm visível ao lado, sem tocar na lesão. Não remova curativos para fotografar. A comparação é automática a partir da terceira data.</p>
+    <PhotoGuide />
     <label className="block font-semibold">Data da foto<input type="date" min="1900-01-01" max={today()} required disabled={busy} value={date} onChange={e => setDate(e.target.value)} className="block w-full min-w-0 border-2 border-slate-300 rounded-xl mt-1 px-3 py-3" /></label>
     <label className="block font-semibold">Foto da mesma lesão
       <input type="file" required disabled={busy} accept="image/jpeg,image/png,image/webp" onChange={e => {
@@ -96,6 +107,32 @@ function LocalPreview({ file }) {
     return () => URL.revokeObjectURL(url);
   }, [file]);
   return <img ref={preview} className="mx-auto rounded-xl max-h-64" alt="Prévia da foto selecionada" />;
+}
+
+function InitialDate({ photo, done }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const max = [today(), new Date(photo.created_at).toISOString().slice(0, 10)].sort()[0];
+  async function confirmDate(event) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    try {
+      const date = new FormData(event.currentTarget).get('capture');
+      const { data, error } = await supabase.rpc('confirm_initial_photo_date', { p_photo_id: photo.id, p_date: date });
+      if (error || !data) throw new Error();
+      done('Data confirmada. O histórico foi atualizado.');
+    } catch { setError('Não foi possível confirmar a data. Atualize o histórico e confira se a data já foi informada.'); }
+    finally { setBusy(false); }
+  }
+  return <form className="rounded-xl bg-slate-50 p-4 space-y-3" onSubmit={confirmDate}>
+    <label className="font-semibold block">Quando a foto inicial foi tirada?
+      <input className="w-full bg-white rounded-lg p-3 mt-2 border border-slate-300" type="date" name="capture" required min="1900-01-01" max={max} />
+    </label>
+    <p className="text-sm">Confirme apenas se tiver certeza da data e de que é a mesma lesão. Depois de salvar, só a equipe poderá corrigir a data.</p>
+    {error && <p role="alert" className="text-rose-800">{error}</p>}
+    <button disabled={busy} className={primary}>Confirmar data</button>
+  </form>;
 }
 
 function Viewer({ photo, staff, done, cancel }) {
@@ -124,6 +161,7 @@ function Viewer({ photo, staff, done, cancel }) {
     <h3 className="text-xl font-bold">{formatDay(photo.captured_on)}</h3>
     {src ? <img src={src} alt="Foto da lesão selecionada para acompanhamento" className="mx-auto max-h-[55vh] rounded-xl" /> : !error && <p role="status">Abrindo foto…</p>}
     {error && <p role="alert" className="text-rose-800">{error}</p>}
+    {src && photo.original && !photo.captured_on && <InitialDate photo={photo} done={done} />}
     <div className="flex gap-3 flex-wrap">
       {src && staff && <button disabled={busy} onClick={() => setMeasure(true)} className={primary}><Ruler size={18} aria-hidden="true" />{photo.area_cm2 ? 'Refazer medição' : 'Medir área'}</button>}
       <button disabled={busy} onClick={cancel} className={secondary}>Voltar ao histórico</button>
@@ -179,7 +217,7 @@ export default function PhotoHistory({ id, staff = false }) {
           <ul className="divide-y divide-slate-200">
             {photos.slice(0,limit).map(item => <li key={item.id} className="flex flex-wrap justify-between items-center gap-3 py-3">
               <div><p className="font-semibold">{formatDay(item.captured_on)}{item.original && ' · Inicial'}</p>
-                <p className="text-sm text-slate-600">{item.area_cm2 ? areaText(Number(item.area_cm2)) : 'Sem medição'} · Enviada em {new Date(item.created_at).toLocaleDateString('pt-BR')}</p>
+                <p className="text-sm text-slate-600">{item.area_cm2 ? areaText(Number(item.area_cm2)) : 'Sem medição da equipe'} · Enviada em {new Date(item.created_at).toLocaleDateString('pt-BR')}</p>
               </div>
               <button onClick={() => change(item)} className={secondary}><ImageIcon aria-hidden="true" size={18} />Ver foto</button>
             </li>)}
