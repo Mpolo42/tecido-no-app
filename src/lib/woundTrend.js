@@ -95,9 +95,8 @@ function intersects(a, b, c, d) {
     || (cdb === 0 && onSegment(c, d, b));
 }
 
-/** @returns {number} Área aparente em cm²; lança Error em português se inválida. */
-export function estimateArea(points, scale, width, height, referenceCm = 1) {
-  if (![1, 2].includes(referenceCm)) throw new Error('Escolha uma referência de 1 ou 2 cm.');
+/** Valida a topologia e retorna apenas pixels², sem presumir uma escala física. */
+export function polygonAreaPx(points, width, height) {
   if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1
     || width > MAX_DIMENSION || height > MAX_DIMENSION) {
     throw new Error('Informe dimensões inteiras válidas da imagem original.');
@@ -109,14 +108,6 @@ export function estimateArea(points, scale, width, height, referenceCm = 1) {
   if (samePoint(polygon[0], polygon.at(-1))) polygon.pop();
   if (polygon.length < 3 || polygon.length > MAX_POINTS) {
     throw new Error('O contorno precisa ter pelo menos três vértices distintos e até 1.000 pontos.');
-  }
-  if (!Array.isArray(scale) || scale.length !== 2) {
-    throw new Error('Marque exatamente dois pontos correspondentes à referência selecionada.');
-  }
-  const ruler = scale.map((point) => validatePoint(point, width, height));
-  const pixelsPerCm = Math.hypot(ruler[1].x - ruler[0].x, ruler[1].y - ruler[0].y) / referenceCm;
-  if (pixelsPerCm < 10) {
-    throw new Error('A referência está curta demais na imagem. Use pelo menos 10 pixels por centímetro e confira a marcação.');
   }
   for (let i = 0; i < polygon.length; i++) {
     const previous = polygon[(i + polygon.length - 1) % polygon.length];
@@ -146,6 +137,21 @@ export function estimateArea(points, scale, width, height, referenceCm = 1) {
   }
   const pixelArea = Math.abs(doubleArea) / 2;
   if (pixelArea < 4) throw new Error('O contorno tem área nula ou pequena demais em pixels. Refaça a marcação em uma imagem mais nítida.');
+  return pixelArea;
+}
+
+/** @returns {number} Área aparente em cm²; lança Error em português se inválida. */
+export function estimateArea(points, scale, width, height, referenceCm = 1) {
+  if (![1, 2].includes(referenceCm)) throw new Error('Escolha uma referência de 1 ou 2 cm.');
+  const pixelArea = polygonAreaPx(points, width, height);
+  if (!Array.isArray(scale) || scale.length !== 2) {
+    throw new Error('Marque exatamente dois pontos correspondentes à referência selecionada.');
+  }
+  const ruler = scale.map((point) => validatePoint(point, width, height));
+  const pixelsPerCm = Math.hypot(ruler[1].x - ruler[0].x, ruler[1].y - ruler[0].y) / referenceCm;
+  if (pixelsPerCm < 10) {
+    throw new Error('A referência está curta demais na imagem. Use pelo menos 10 pixels por centímetro e confira a marcação.');
+  }
   const area = pixelArea / (pixelsPerCm ** 2);
   if (!Number.isFinite(area) || area <= 0) throw new Error('Não foi possível calcular uma área válida. Confira o contorno e a referência.');
   return area;

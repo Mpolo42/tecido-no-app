@@ -194,7 +194,7 @@ function LiveCamera({ previousId, onCapture, onCancel, facing, restart }) {
       </div>
       {overlay && <p className="text-sm">Alinhe os pontos fixos da pele ao redor da ferida. O contorno de referência e a imagem anterior não aparecem na nova foto.</p>}
       <p className="text-sm text-slate-700">Centralize uma única ferida no círculo e mantenha a pele ao redor visível. Se usar o marcador de 2 cm, deixe-o inteiro ao lado, no mesmo plano e sem tocar na ferida. Não retire curativos para fotografar.</p>
-      <p className="text-sm font-semibold">Você poderá conferir a foto antes do envio. A câmera não grava áudio.</p>
+      <p className="text-sm font-semibold">Confira a prévia e os avisos de enquadramento antes de enviar. A câmera não grava áudio.</p>
     </>}
   </section>;
 }
