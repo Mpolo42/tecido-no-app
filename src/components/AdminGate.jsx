@@ -4,6 +4,7 @@ import { supabase } from '../supabaseClient';
 import MfaChallenge from './MfaChallenge';
 
 const PatientPanel = lazy(() => import('./PatientPanel'));
+const TrainingCenter = lazy(() => import('../pages/TrainingCenter'));
 
 export default function AdminGate({ session, children }) {
   const [result, setResult] = useState(null);
@@ -18,19 +19,24 @@ export default function AdminGate({ session, children }) {
       try {
         const { data: allowed, error } = await supabase.rpc('admin_access');
         if (error) throw error;
-        let patientId;
+        let patientId, reviewer = false;
         if (allowed !== true) {
           const { data, error: portalError } = await supabase.rpc('my_portal');
           if (portalError) throw portalError;
-          if (!data?.approved) {
+          if (!data?.approved && !data?.login) {
+            const role = await supabase.rpc('training_access');
+            if (role.error) throw role.error;
+            reviewer = role.data === true;
+          }
+          if (!data?.approved && !reviewer) {
             if (active) setResult({ token, phase: data?.login ? 'pending' : 'denied', login: data?.login });
             return;
           }
-          patientId = data.patient_id;
+          patientId = data?.patient_id;
         }
         const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
         if (assuranceError) throw assuranceError;
-        if (active) setResult({ token, patientId, phase: assurance?.currentLevel !== 'aal2' ? 'mfa' : allowed === true ? 'ready' : patientId ? 'patient' : 'denied' });
+        if (active) setResult({ token, patientId, phase: assurance?.currentLevel !== 'aal2' ? 'mfa' : allowed === true ? 'ready' : reviewer ? 'reviewer' : patientId ? 'patient' : 'denied' });
       } catch {
         if (active) setResult({ token, phase: 'error' });
       }
@@ -51,6 +57,7 @@ export default function AdminGate({ session, children }) {
 
   if (!session) return <Navigate to="/login" replace />;
   if (!result || result.token !== token) return <p role="status" className="text-center p-12">Verificando acesso…</p>;
+  if (result.phase === 'reviewer') return <Suspense fallback={<p role="status">Abrindo a fila de pesquisa…</p>}><TrainingCenter admin={false} onBack={signOut} exitError={exitError} /></Suspense>;
   if (result.phase === 'patient') return <Suspense fallback={<p role="status" className="p-12 text-center">Abrindo acompanhamento…</p>}><PatientPanel key={result.patientId} id={result.patientId} onSignOut={signOut} exitError={exitError} /></Suspense>;
   if (result.phase === 'pending') return <section className="max-w-lg mx-auto bg-white rounded-2xl p-6 my-10">
     <h1 className="text-2xl font-bold">Aguardando aprovação da equipe</h1>

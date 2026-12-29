@@ -1,0 +1,7 @@
+# Keep datasets, archives, temporary weights, environments and reports out of Git.
+*
+!.gitignore
+!README.md
+!requirements.txt
+!train.py
+!evaluate.py
