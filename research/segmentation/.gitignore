@@ -1,0 +1,7 @@
+# Only source, tests and documentation belong in Git here.
+*
+!.gitignore
+!README.md
+!requirements.txt
+!train.py
+!test_train.py

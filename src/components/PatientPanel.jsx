@@ -29,7 +29,7 @@ export default function PatientPanel({ id, onSignOut, exitError }) {
     {exitError && <p role="alert" className="mb-3 text-rose-800">{exitError}</p>}
     {blocked ? <p role="alert">Não foi possível confirmar o vínculo. Entre novamente ou procure a equipe.</p> :
       <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-7 shadow-sm">
-        <PhotoHistory id={id} />
+        <PhotoHistory key={id} id={id} />
       </div>}
   </section>;
 }

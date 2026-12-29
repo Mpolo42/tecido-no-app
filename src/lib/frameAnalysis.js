@@ -1,9 +1,10 @@
 import { analyzeFrame } from './automaticSeries';
 import { portalRequest } from './portal';
+import { reviewedFrame } from './reviewedFrame.js';
 
 // Temporary reduced-size images only. Never persist pixels, hashes or results
 // in storage. The authenticated Edge Function checks access for each photo.
-export async function measurePrivatePhoto(photo, signal) {
+export async function measurePrivatePhoto(photo, signal, useReview = false) {
   const blob = await portalRequest({ action: 'view', photoId: photo.id }, signal);
   signal.throwIfAborted();
   const bitmap = await createImageBitmap(blob);
@@ -19,7 +20,7 @@ export async function measurePrivatePhoto(photo, signal) {
     const frame = ctx.getImageData(0, 0, width, height);
     const digest = await crypto.subtle.digest('SHA-256', frame.data);
     signal.throwIfAborted();
-    const result = analyzeFrame(frame);
+    const result = useReview ? reviewedFrame(frame, bitmap, photo.review) : analyzeFrame(frame);
     if (result.issue) return result;
     const { points } = result;
     ctx.beginPath();

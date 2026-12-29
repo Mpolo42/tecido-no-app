@@ -4,6 +4,7 @@ import { supabase } from '../supabaseClient';
 import { validatePhoto } from '../lib/validation';
 import { encodePhoto } from '../lib/intake';
 import { portalRequest } from '../lib/portal';
+import { reviewIndex, requestReview, saveReview, groupByVisit, comparisonMode } from '../lib/photoReviews';
 import { trend } from '../lib/woundTrend';
 import { ManageAccess } from './PortalAccess';
 import { latestSeries } from '../lib/automaticSeries';
@@ -11,6 +12,7 @@ import AutomaticComparison from './AutomaticComparison';
 import CameraButton from './CameraButton';
 import PhotoGuide from './PhotoGuide';
 
+const CaptureCheck = lazy(() => import('./CaptureCheck'));
 const WoundMeasure = lazy(() => import('./WoundMeasure'));
 
 const primary = 'inline-flex justify-center items-center gap-2 min-h-11 rounded-xl px-4 py-3 font-bold bg-indigo-700 hover:bg-indigo-800 text-white disabled:opacity-50';
@@ -20,14 +22,18 @@ const formatDay = day => day ? day.split('-').reverse().join('/') : 'Data a conf
 const areaText = area => area < 0.01 ? '< 0,01 cm²' : area.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' cm²';
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 
-function Evolution({ photos }) {
+function Evolution({ photos, staff }) {
   const series = useMemo(() => latestSeries(photos), [photos]);
-  const reviewed = series.length === 3 && series.every(photo => photo.area_cm2 != null);
+  const mode = comparisonMode(series,staff);
   const hasOriginal = photos.some(photo => photo.original && !photo.captured_on);
   return <>
     {hasOriginal && <p className="rounded-xl bg-amber-50 p-3 text-amber-950">A foto inicial está sem data. Abra essa foto em “Ver foto” e confirme quando foi tirada para incluí-la.</p>}
-    {reviewed ? <ManualEvolution photos={photos} /> :
-      <AutomaticComparison key={series.map(photo => photo.id).join(',')} series={series} />}
+    {mode==='measured' ? <ManualEvolution photos={photos} /> : mode==='pending' ?
+      <section className="space-y-2 rounded-xl bg-indigo-50 p-4">
+        <h3 className="font-bold text-lg">Revisão sem escala física</h3>
+        <p>Uma das três fotos foi revisada sem medida em cm². {staff ? 'Confira e salve o contorno em cada uma das três fotos para tentar o alinhamento visual.' : 'A equipe pode comparar os contornos após revisar as três fotos. Consulte a equipe para saber o resultado.'}</p>
+      </section> :
+      <AutomaticComparison key={mode+series.map(photo => photo.id).join(',')} series={series} useReviews={mode==='reviewed'} />}
     <PhotoGuide />
   </>;
 }
@@ -98,7 +104,7 @@ function Upload({ id, previousId, done, cancel }) {
       }} className="block mt-1 py-3 w-full text-sm file:rounded-lg file:bg-indigo-50 file:text-indigo-900 file:p-3 file:mr-2" />
     </label>
     <p className="text-sm text-slate-600">JPG, PNG ou WebP de até 3 MB. Evite rostos, nomes e documentos.</p>
-    {preview && <><LocalPreview file={preview} /><p className="text-sm text-slate-700">Confira a prévia e a data antes de salvar. Para refazer a foto, abra a câmera novamente.</p></>}
+    {preview && <><LocalPreview file={preview} /><Suspense fallback={<p>Preparando a verificação…</p>}><CaptureCheck file={preview} /></Suspense><p className="text-sm text-slate-700">Confira a prévia e a data antes de salvar. Para refazer a foto, abra a câmera novamente.</p></>}
     <label className="flex gap-3 items-start"><input ref={consent} type="checkbox" required disabled={busy} className="mt-1 size-5 shrink-0" />Confirmo a data e o envio desta foto da mesma ferida para acompanhamento pela equipe.</label>
     {error && <p role="alert" className="text-rose-800">{error}</p>}
     <div className="flex flex-wrap gap-3">
@@ -144,7 +150,7 @@ function InitialDate({ photo, done }) {
   </form>;
 }
 
-function Viewer({ photo, staff, done, cancel }) {
+function Viewer({ photo, staff, done, cancel, enabled }) {
   const [src, setSrc] = useState('');
   const [error, setError] = useState('');
   const [measure, setMeasure] = useState(false);
@@ -156,26 +162,46 @@ function Viewer({ photo, staff, done, cancel }) {
     }).catch(() => { if (active) setError('Imagem indisponível. Verifique a autorização e tente novamente.'); });
     return () => { active = false; if (url) URL.revokeObjectURL(url); };
   }, [photo.id]);
-  async function save({date, area}) {
+  async function ask() {
+    if (busy || photo.requested) return;
+    setBusy(true); setError('');
+    try {
+      await requestReview(supabase,photo.id);
+      done('Revisão solicitada. A equipe verá seu pedido no painel. Não há atendimento de urgência pelo site.');
+    } catch { setError('Não foi possível solicitar revisão. Atualize o histórico e tente novamente.'); }
+    finally { setBusy(false); }
+  }
+  async function save({date, area, review}) {
     setBusy(true);
     try {
+      if (enabled && review) {
+        await saveReview(supabase,photo.id,{date,area,review});
+        done(area == null ? 'Contorno revisado e salvo sem medida física.' : 'Medição salva. A comparação foi atualizada.');
+        return;
+      }
       const { data, error } = await supabase.from('patient_photos')
         .update({ captured_on: date, area_cm2: area }).eq('id', photo.id).select('id').single();
       if (error || !data) throw new Error('Não foi possível salvar a medida. Confira a autorização.');
       done(area === null ? 'Medição retirada da análise.' : 'Medição salva. A comparação foi atualizada.');
     } finally { setBusy(false); }
   }
-  if (measure) return <Suspense fallback={<p role="status">Abrindo ferramenta de medição…</p>}><WoundMeasure src={src} initialDate={photo.captured_on} onSave={save} onCancel={() => setMeasure(false)} busy={busy} /></Suspense>;
+  if (measure) return <Suspense fallback={<p role="status">Abrindo ferramenta de medição…</p>}><WoundMeasure src={src} initialDate={photo.captured_on} initialArea={photo.area_cm2}
+    reviewEnabled={enabled} initialReview={photo.review} initialVisit={photo.review?.visit} onSave={save} onCancel={() => setMeasure(false)} busy={busy} /></Suspense>;
   return <div className="space-y-4">
     <h3 className="text-xl font-bold">{formatDay(photo.captured_on)}</h3>
     {src ? <img src={src} alt="Foto da lesão selecionada para acompanhamento" className="mx-auto max-h-[55vh] rounded-xl" /> : !error && <p role="status">Abrindo foto…</p>}
     {error && <p role="alert" className="text-rose-800">{error}</p>}
+    {photo.requested && <p role="status" className="rounded-xl bg-amber-50 p-3 text-amber-950">Revisão solicitada à equipe.</p>}
+    {enabled && !staff && !photo.requested && <>
+      <button type="button" disabled={busy} className={secondary} onClick={ask}>Solicitar revisão</button>
+      <p className="text-sm">O pedido ficará no painel da equipe. Não use esse botão para urgências.</p>
+    </>}
     {src && photo.original && !photo.captured_on && <InitialDate photo={photo} done={done} />}
     <div className="flex gap-3 flex-wrap">
-      {src && staff && <button disabled={busy} onClick={() => setMeasure(true)} className={primary}><Ruler size={18} aria-hidden="true" />{photo.area_cm2 ? 'Refazer medição' : 'Medir área'}</button>}
+      {src && staff && enabled && <button disabled={busy} onClick={() => setMeasure(true)} className={primary}><Ruler size={18} aria-hidden="true" />{photo.area_cm2 ? 'Refazer medição' : photo.reviewed ? 'Rever contorno' : 'Revisar contorno ou medir'}</button>}
       <button disabled={busy} onClick={cancel} className={secondary}>Voltar ao histórico</button>
     </div>
-    {photo.area_cm2 && staff && <button disabled={busy} className="text-rose-800 underline min-h-11" onClick={() => save({date: photo.captured_on, area: null}).catch(err => setError(err.message))}>Retirar medição da comparação</button>}
+    {photo.area_cm2 && staff && enabled && !photo.reviewed && <button disabled={busy} className="text-rose-800 underline min-h-11" onClick={() => save({date: photo.captured_on, area: null}).catch(err => setError(err.message))}>Retirar medição da comparação</button>}
   </div>;
 }
 
@@ -199,18 +225,21 @@ export default function PhotoHistory({ id, staff = false }) {
         rows.push(...data);
         if (data.length < 500) break;
       }
-      if (active) setResult({ photos: rows, revision });
+      const index = await reviewIndex(supabase,id,controller.signal,staff).catch(() => null);
+      if (active) setResult({ photos: rows.map(row=>({...row,...index?.get(row.id)})), enabled:index!==null, revision });
     }
     load().catch(() => { if (active) setResult({ error: true, revision }); });
     return () => { active = false; controller.abort(); };
-  }, [id, revision]);
+  }, [id, revision, staff]);
   function change(next) { setMode(next); setNotice(''); }
   function done(message) { setMode(null); setNotice(message); setRevision(v => v + 1); }
   const photos = result?.photos;
+  const groups = useMemo(()=>groupByVisit(photos || []),[photos]);
+  const pending = photos?.filter(photo => photo.requested) ?? [];
   return <div className="space-y-5">
     {staff && !mode && <ManageAccess id={id} />}
     {mode === 'upload' ? <Upload id={id} previousId={photos?.[0]?.id} done={done} cancel={() => change(null)} /> :
-      mode ? <Viewer photo={mode} staff={staff} done={done} cancel={() => change(null)} /> : <>
+      mode ? <Viewer photo={mode} staff={staff} enabled={result?.enabled} done={done} cancel={() => change(null)} /> : <>
         <div className="flex flex-wrap items-center gap-3 justify-between">
           <h2 className="font-extrabold text-xl">Histórico de fotos</h2>
           <div className="flex gap-2">
@@ -221,17 +250,28 @@ export default function PhotoHistory({ id, staff = false }) {
         {notice && <p role="status" className="rounded-xl p-3 bg-indigo-50 text-indigo-900">{notice}</p>}
         {result?.revision !== revision ? <p role="status">Carregando histórico…</p> : result.error ?
           <p role="alert" className="text-rose-800">Não foi possível abrir o histórico. Tente atualizar as fotos.</p> : <>
-          <Evolution photos={photos} />
+          {!result.enabled && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950">A revisão de contornos está indisponível. Atualize as fotos para tentar novamente.</p>}
+          {staff && pending.length>0 && <div className="rounded-xl bg-amber-50 p-3 text-amber-950">
+            <p className="font-semibold">Pedidos de revisão em aberto · {pending.length}</p>
+            <button type="button" className={secondary+' mt-2'} onClick={()=>change(pending[0])}>Abrir pedido mais recente</button>
+          </div>}
+          {result.enabled && <Evolution photos={photos} staff={staff} />}
           <p className="font-bold">{photos.length === 1 ? '1 foto registrada' : photos.length + ' fotos registradas'}</p>
           <ul className="divide-y divide-slate-200">
-            {photos.slice(0,limit).map(item => <li key={item.id} className="flex flex-wrap justify-between items-center gap-3 py-3">
-              <div><p className="font-semibold">{formatDay(item.captured_on)}{item.original && ' · Inicial'}</p>
+            {groups.slice(0,limit).map(group => <li key={group[0].id} className="py-3">
+              <p className="font-semibold">{formatDay(group[0].captured_on)}{group[0].review?.visit && ' · '+group[0].review.visit}{group.length>1 && ' · '+group.length+' fotos'}</p>
+              {group.map(item => <div key={item.id} className="flex flex-wrap justify-between items-center gap-3 py-2">
+              <div>
+                {item.original && <p className="text-sm">Foto inicial</p>}
+                {item.requested && <p className="text-sm font-semibold text-amber-800">Revisão solicitada</p>}
+                {item.reviewed && <p className="text-sm font-semibold text-indigo-800">Contorno revisado pela equipe</p>}
                 <p className="text-sm text-slate-600">{item.area_cm2 ? areaText(Number(item.area_cm2)) : 'Sem medição da equipe'} · Enviada em {new Date(item.created_at).toLocaleDateString('pt-BR')}</p>
               </div>
               <button onClick={() => change(item)} className={secondary}><ImageIcon aria-hidden="true" size={18} />Ver foto</button>
+              </div>)}
             </li>)}
           </ul>
-          {photos.length > limit && <button className={secondary} onClick={() => setLimit(n => n + 10)}>Mostrar mais fotos</button>}
+          {groups.length > limit && <button className={secondary} onClick={() => setLimit(n => n + 10)}>Mostrar mais fotos</button>}
         </>}
         <p className="text-sm text-slate-700">O envio não é monitorado em tempo real. Se houver febre com ferida, escurecimento súbito do pé ou mal-estar intenso, procure uma urgência imediatamente.</p>
       </>}
