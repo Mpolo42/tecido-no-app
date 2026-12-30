@@ -46,8 +46,8 @@ for (const kind of templates) {
 }
 
 test('templates preserve invitation-only access and use the existing password route', () => {
-  assert.match(config.split('[auth]')[1].split('[')[0], /^enable_signup = false$/m);
-  assert.match(config.split('[auth.email]')[1].split('[')[0], /^enable_signup = true$/m);
+  assert.match(config.split('[auth]')[1].split(/\n\[/)[0], /^enable_signup = false$/m);
+  assert.match(config.split('[auth.email]')[1].split(/\n\[/)[0], /^enable_signup = true$/m);
   assert.doesNotMatch(config, /^\[auth\.email\.smtp\]|xkeysib-|xsmtpsib-/im);
   assert.match(read('src/routes/AppRoutes.jsx'), /path="\/redefinir-senha"/);
   assert.match(read('src/pages/Login.jsx'), /resetPasswordForEmail[\s\S]*?\/redefinir-senha/);
