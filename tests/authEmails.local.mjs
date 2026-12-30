@@ -23,7 +23,11 @@ async function auth(path, body, token=anon, method='POST') {
       authorization: 'Bearer ' + token, 'content-type': 'application/json' },
     body: JSON.stringify(body), signal: AbortSignal.timeout(15000),
   });
-  assert.ok(response.ok, path.split('?')[0] + ' HTTP ' + response.status);
+  if (!response.ok) {
+    const code = (await response.json().catch(() => ({}))).error_code;
+    const reason = /^[a-z_]{1,64}$/.test(code ?? '') ? code : 'unknown';
+    assert.fail(path.split('?')[0] + ' HTTP ' + response.status + ' ' + reason);
+  }
 }
 async function mailpit(path) {
   const response = await fetch(box + path, { redirect: 'error', signal: AbortSignal.timeout(5000) });
@@ -57,6 +61,14 @@ async function received(kind) {
   assert.fail('No matching ' + kind + ' message in Mailpit');
 }
 const query = '?redirect_to=' + encodeURIComponent(redirect);
+const signup = await fetch(base + '/signup', {
+  method: 'POST', redirect: 'error',
+  headers: { apikey: anon, authorization: 'Bearer ' + anon, 'content-type': 'application/json' },
+  body: JSON.stringify({ email: 'blocked-' + randomUUID() + '@example.org', password }),
+  signal: AbortSignal.timeout(10000),
+});
+assert.ok(!signup.ok && (await signup.json()).error_code === 'signup_disabled', 'Public signup must remain disabled');
+console.log('Public signup rejected by Auth');
 await auth('/invite' + query, { email }, service);
 const session = await received('invite');
 await auth('/user', { password }, session, 'PUT');

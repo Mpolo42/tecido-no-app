@@ -46,8 +46,9 @@ for (const kind of templates) {
 }
 
 test('templates preserve invitation-only access and use the existing password route', () => {
-  assert.equal(config.match(/^enable_signup = false$/gm)?.length, 2);
-  assert.doesNotMatch(config, /^enable_signup = true|^\[auth\.email\.smtp\]|xkeysib-|xsmtpsib-/im);
+  assert.match(config.split('[auth]')[1].split('[')[0], /^enable_signup = false$/m);
+  assert.match(config.split('[auth.email]')[1].split('[')[0], /^enable_signup = true$/m);
+  assert.doesNotMatch(config, /^\[auth\.email\.smtp\]|xkeysib-|xsmtpsib-/im);
   assert.match(read('src/routes/AppRoutes.jsx'), /path="\/redefinir-senha"/);
   assert.match(read('src/pages/Login.jsx'), /resetPasswordForEmail[\s\S]*?\/redefinir-senha/);
   assert.match(read('supabase/functions/admin-invite/handler.ts'), /https:\/\/tecido-no-app-inky\.vercel\.app\/redefinir-senha/);
