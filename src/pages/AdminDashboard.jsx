@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import FootChat from '../components/FootChat';
 import PhotoHistory from '../components/PhotoHistory';
 import { useNavigate } from 'react-router-dom';
-import { Edit, FileImage, LogOut, Search, Trash2, X } from 'lucide-react';
+import { Edit, FileImage, FlaskConical, LogOut, Search, Trash2, X } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import { validatePatient, formatPhone, SEX_OPTIONS, DIABETES_OPTIONS, LESION_OPTIONS, COMORBIDITY_OPTIONS } from '../lib/validation';
 
 const PAGE_SIZE = 20;
+const TrainingCenter = lazy(() => import('./TrainingCenter'));
 const COLUMNS = 'id,nome,nome_social,whatsapp,sexo,idade,tipo_diabetes,comorbidades,grau_lesao,tempo_lesao,localizacao_quadrante,created_at,consent_version,consent_accepted_at';
 const inputClass = 'w-full px-3 py-3 rounded-xl border-2 border-slate-300 focus:outline-indigo-600 bg-white';
 
@@ -41,6 +42,7 @@ async function adminAction(action, payload = {}) {
 }
 
 export default function AdminDashboard({ session }) {
+  const [training,setTraining] = useState(false);
   const [request, setRequest] = useState({ page: 1, term: '', revision: 0 });
   const [view, setView] = useState(null);
   const [search, setSearch] = useState('');
@@ -161,9 +163,11 @@ export default function AdminDashboard({ session }) {
   const patients = loading ? [] : view?.patients || [];
   const pages = Math.max(1, Math.ceil((view?.count || 0) / PAGE_SIZE));
 
+  if (training) return <Suspense fallback={<p role="status" className="p-8">Abrindo a Central…</p>}><TrainingCenter admin onBack={()=>setTraining(false)} /></Suspense>;
   return <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8 text-slate-800">
     <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-7 bg-white p-5 rounded-2xl border border-slate-200">
       <div><h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">Painel da equipe</h1><p className="text-sm text-slate-600 mt-2">Sessão protegida: {session?.user?.email}</p></div>
+      <button type="button" onClick={()=>setTraining(true)} className="flex min-h-11 items-center gap-2 rounded-xl bg-indigo-50 px-4 py-3 font-semibold text-indigo-900 hover:bg-indigo-100"><FlaskConical size={19} aria-hidden="true" />Central de Treinamento da IA</button>
       <FootChat />
       <button type="button" disabled={busy} onClick={logout} className="flex items-center gap-2 min-h-11 px-4 py-3 border rounded-xl text-rose-700 bg-rose-50 disabled:opacity-60"><LogOut aria-hidden="true" className="w-5 h-5" />Sair da conta</button>
     </header>
