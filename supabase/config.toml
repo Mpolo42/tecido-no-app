@@ -23,6 +23,8 @@ enabled = false
 [local_smtp]
 enabled = true
 port = 54324
+sender_name = "Tecido-NO"
+admin_email = "equipe@example.org"
 [storage]
 enabled = true
 file_size_limit = "3MiB"
@@ -41,6 +43,19 @@ enable_signup = false
 double_confirm_changes = true
 enable_confirmations = true
 secure_password_change = true
+[auth.email.template.invite]
+subject = "Você foi convidado para a equipe Tecido-NO"
+content_path = "./supabase/templates/invite.html"
+[auth.email.template.recovery]
+subject = "Redefina sua senha do Tecido-NO"
+content_path = "./supabase/templates/recovery.html"
+[auth.email.template.confirmation]
+subject = "Confirme seu cadastro no Tecido-NO"
+content_path = "./supabase/templates/confirmation.html"
+[auth.email.notification.password_changed]
+enabled = true
+subject = "Sua senha foi alterada com sucesso"
+content_path = "./supabase/templates/password_changed.html"
 [auth.mfa]
 max_enrolled_factors = 3
 [auth.mfa.totp]
