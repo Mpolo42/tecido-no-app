@@ -54,7 +54,7 @@ O reset apaga somente a base local indicada por `--local`. A CI executa esses co
 
 1. Registre o commit revisado e um ponto de recuperação com backup verificado de banco e arquivos. Confirme o histórico remoto de migrações; em projeto existente, reconcilie a baseline antes de aplicar novas migrações. Não marque alterações desconhecidas como aplicadas.
 2. Confirme RLS, grants e privacidade do bucket contra os testes. Aplique as migrações revisadas ao Supabase correto por uma sessão autorizada. Inspecione o plano antes de executá-lo; nunca use `db reset --linked` em produção.
-3. Publique `patient-intake`, `patient-admin` e `patient-portal` com `verify_jwt=true`. Os segredos padrão ficam no runtime. Verifique o funcionamento das funções antes de liberar o frontend.
+3. Publique `patient-intake`, `patient-admin`, `patient-portal` e `admin-invite` com `verify_jwt=true`. Os segredos padrão ficam no runtime. Verifique o funcionamento das funções antes de liberar o frontend.
 4. Configure as duas variáveis públicas no ambiente Vercel correspondente e publique o commit pela integração Git. O build é `npm run build`, instalação `npm ci --no-fund` e saída `dist`. Node.js deve usar 24.x.
 5. No Auth do Supabase, confira Site URL, lista exata de redirecionamentos de recuperação e MFA TOTP. Cadastros públicos de contas administrativas devem permanecer desabilitados. Não envie emails de teste a terceiros.
 6. Na homologação, execute um cadastro sintético com e sem imagem; teste erros, cotas e duplicação. Confirme que visitante, usuário comum e administrador sem MFA não conseguem ler, excluir ou obter fotos. Administrador com segundo fator deve conseguir apenas as ações previstas.
@@ -62,13 +62,22 @@ O reset apaga somente a base local indicada por `--local`. A CI executa esses co
 
 Não use dados clínicos reais nos testes. A publicação está concluída somente após essa verificação no ambiente publicado.
 
-## Concessão e revogação de administração
+## Gestão de Administradores
 
-Uma conta autenticada não recebe autorização por existir no Auth. O registro de autorização fica em `private.admin_users`, ligado ao `user_id` de `auth.users`; `public.admin_access()` permite consultar a própria autorização. O acesso aos dados exige MFA em nível `aal2` no servidor e nas políticas. Não use `user_metadata` editável pelo cliente para conceder papel.
+Entre em **Minha área** com o segundo fator. No **Painel da equipe**, abra **Gestão de Administradores**. Somente o superadministrador vê o botão e pode usar as operações abaixo.
 
-Um operador autorizado deve conferir a identidade e o UUID do usuário no painel, conceder acesso pela tabela privada e registrar apenas referência interna, responsável e horário da decisão. Nunca inclua email real, senha ou UUID de administrador em seed público. O administrador cadastra TOTP e confirma um código antes de acessar dados.
+1. Confira a identidade da pessoa e digite o e-mail dela. Use **Adicionar administrador** e confira o endereço na confirmação. A permissão inclui leitura, edição e exclusão de registros clínicos e acesso à Central de Treinamento. Contas de paciente, revisores independentes e e-mails sem confirmação não podem ser promovidos.
+2. Se a conta ainda não existir, confirme **Enviar convite**. A pessoa segue o link, cria a senha e avisa o responsável. Volte a adicionar o mesmo e-mail depois da confirmação. O convite por si só não libera dados. O novo administrador precisa configurar o autenticador e confirmar o código.
+3. **Suspender** bloqueia o acesso administrativo. **Reativar** restaura esse acesso. **Remover** retira a permissão e preserva a conta e o histórico. A conta principal não oferece essas ações. Se a lista mudar em outra aba, atualize e confira a pessoa antes de repetir.
+4. Confira **Último acesso** (último login no Auth), o estado do autenticador TOTP e o **Histórico de alterações**. O histórico mostra data e hora locais, ação, destino e responsável. O botão para carregar alterações anteriores exibe até 20 eventos por vez.
 
-Para revogar, remova a autorização da tabela privada e encerre as sessões no Auth. Confira a negação de uma sessão já emitida; o servidor deve consultar a autorização atual, sem depender de um papel antigo em JWT. Não conceda privilégios a contas de teste em produção.
+### Ativação e verificação
+
+O operador do banco configura a primeira conta uma única vez, fora do código público. Após aplicar a migração `admin_management`, valide o UUID de um administrador existente, ativo, com e-mail confirmado e TOTP verificado. Na mesma transação, marque apenas esse UUID como `superadmin` em `private.admin_users`, renove `revision` e registre `bootstrap` em `private.admin_events` com o identificador e o e-mail da conta. Se já houver um superadministrador, interrompa a operação. Não inclua dados reais no repositório. Não altere o campo interno `auth.users.is_super_admin`.
+
+Configure o [SMTP do Supabase Auth](https://supabase.com/docs/guides/auth/auth-smtp) antes de convidar endereços externos e inclua `https://tecido-no-app-inky.vercel.app/redefinir-senha` nos redirecionamentos permitidos. A função `admin-invite` usa esse destino fixo. O limite local é de uma tentativa por endereço em cinco minutos e dez por hora no total, incluindo falhas. O provedor pode aplicar limites adicionais. O registro de envio indica que o serviço aceitou o pedido. Confira a entrega com o destinatário. Uma solicitação sem resultado registrado exige verificar o histórico antes de repetir.
+
+A gestão exige uma sessão ativa com MFA no servidor. As políticas consultam a autorização atual por UUID a cada nova operação. Ao suspender ou remover, o banco bloqueia novas consultas administrativas inclusive com o token anterior. O painel aberto verifica o acesso ao recuperar o foco e a cada 30 segundos enquanto visível. Arquivos já baixados não podem ser recuperados. Se houver suspeita de comprometimento, encerre também as sessões no Auth antes de reativar. Na homologação use somente contas sintéticas e teste suspensão, revogação, recusa de convites sem MFA e proteção da conta principal.
 
 ## Proteção do repositório
 

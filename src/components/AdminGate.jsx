@@ -45,6 +45,34 @@ export default function AdminGate({ session, children }) {
     return () => { active = false; };
   }, [token, attempt]);
 
+  // RLS checks every new request. Also dismiss already rendered records when
+  // a revoked administrator returns to this tab or keeps the panel open.
+  useEffect(() => {
+    if (!token || result?.token !== token || result?.phase !== 'ready') return;
+    let active = true;
+    let checking = false;
+    const verify = async () => {
+      if (document.hidden || checking) return;
+      checking = true;
+      try {
+        const { data, error } = await supabase.rpc('admin_access').abortSignal(AbortSignal.timeout(10000));
+        if (error) throw error;
+        if (active && data !== true) setResult({ token, phase: 'denied' });
+      } catch {
+        if (active) setResult({ token, phase: 'error' });
+      } finally { checking = false; }
+    };
+    const interval = window.setInterval(verify, 30000);
+    document.addEventListener('visibilitychange', verify);
+    window.addEventListener('focus', verify);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', verify);
+      window.removeEventListener('focus', verify);
+    };
+  }, [token, result]);
+
   const signOut = async () => {
     setExitError('');
     try {

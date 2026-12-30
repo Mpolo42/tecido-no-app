@@ -58,3 +58,6 @@ entrypoint = "./functions/patient-admin/index.ts"
 [functions.patient-portal]
 verify_jwt = true
 entrypoint = "./functions/patient-portal/index.ts"
+[functions.admin-invite]
+verify_jwt = true
+entrypoint = "./functions/admin-invite/index.ts"
