@@ -6,6 +6,7 @@ import Footer from './components/Footer';
 import AppRoutes from './routes/AppRoutes';
 import { formatPhone, validatePatient, validatePhoto } from './lib/validation';
 import { submitPatient } from './lib/intake';
+import { emailOtp } from './lib/emailOtp';
 
 const emptyForm = () => ({
   nome: '', nomeSocial: '', whatsapp: '', sexo: '', idade: '', tipoDiabetes: '',
@@ -21,6 +22,10 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [mensagem, setMensagem] = useState({ tipo: '', texto: '' });
   const location = useLocation();
+
+  useEffect(() => {
+    if (location.pathname !== '/redefinir-senha') void emailOtp.discard(emailOtp.current());
+  }, [location.pathname]);
 
   useEffect(() => {
     let active = true;

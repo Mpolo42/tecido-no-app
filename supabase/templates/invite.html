@@ -37,20 +37,23 @@
             <tr>
               <td class="content" align="left" style="padding:32px 36px 30px;font-family:'Segoe UI',Arial,sans-serif;">
                 <h1 class="heading" style="margin:0 0 14px;font-size:28px;line-height:36px;font-weight:800;letter-spacing:-0.65px;color:#0f172a;">Convite para a equipe</h1>
-                <p style="margin:0 0 24px;font-size:16px;line-height:25px;color:#334155;">A equipe do <span style="white-space:nowrap;">Tecido-NO</span> convidou você para participar do painel administrativo. Para aceitar, confirme seu e-mail e crie uma senha pelo botão abaixo.</p>
+                <p style="margin:0 0 14px;font-size:16px;line-height:25px;color:#334155;">Abra o site do Tecido-NO e selecione <strong>Entrar</strong> e <strong>Tenho um convite</strong>.</p>
+                <p style="margin:0 0 14px;font-size:16px;line-height:25px;color:#334155;">Informe este e-mail e o código de 6 dígitos para criar sua senha.</p>
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
                   <tr>
-                    <td align="center" bgcolor="#4f46e5" style="background-color:#4f46e5;border-radius:12px;mso-padding-alt:15px 24px;">
-                      <a href="{{ .ConfirmationURL }}" style="display:block;padding:15px 16px;font-family:'Segoe UI',Arial,sans-serif;font-size:16px;line-height:22px;font-weight:700;text-align:center;color:#ffffff;text-decoration:none;border-radius:12px;">Aceitar convite e criar senha</a>
+                    <td align="center" bgcolor="#eef2ff" style="padding:16px 8px;background-color:#eef2ff;border:1px solid #c7d2fe;border-radius:12px;">
+                      <strong dir="ltr" style="font-family:Consolas,'Courier New',monospace;font-size:32px;line-height:40px;letter-spacing:4px;color:#312e81;white-space:nowrap;">{{ .Token }}</strong>
                     </td>
                   </tr>
                 </table>
-                <p style="margin:18px 0 24px;color:#475569;font-size:14px;line-height:22px;">Depois de criar sua senha, avise o superadministrador para liberar seu acesso. Ao entrar no painel, você precisará configurar o segundo fator de autenticação.</p>
+                <p style="margin:14px 0 14px;color:#334155;font-size:16px;line-height:24px;">O código vale por <strong>10 minutos</strong> e só pode ser usado uma vez.</p>
+                <p style="margin:0 0 20px;color:#334155;font-size:15px;line-height:23px;"><strong>Não compartilhe o código.</strong> Nossa equipe nunca pedirá esse número.</p>
+                <p style="margin:0 0 20px;color:#475569;font-size:15px;line-height:23px;">Depois de criar a senha, peça ao superadministrador para liberar seu acesso. Ao entrar, configure o segundo fator de autenticação.</p>
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                   <tr>
                     <td style="border-top:1px solid #e2e8f0;padding-top:20px;font-family:'Segoe UI',Arial,sans-serif;">
                       <p style="margin:0 0 4px;color:#0f172a;font-size:15px;line-height:22px;font-weight:700;">Não esperava este convite?</p>
-                      <p style="margin:0;color:#475569;font-size:15px;line-height:23px;">Ignore este e-mail. O link é pessoal e não deve ser compartilhado.</p>
+                      <p style="margin:0;color:#475569;font-size:15px;line-height:23px;">Ignore este e-mail.</p>
                     </td>
                   </tr>
                 </table>
