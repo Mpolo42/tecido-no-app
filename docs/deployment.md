@@ -30,6 +30,24 @@ Consulte [acompanhamento](acompanhamento.md) para emissão de convites, aprovaç
 
 Configure o provedor de e-mail do Supabase Auth com mínimo de 6 caracteres, letras maiúsculas e minúsculas, dígitos e símbolos, mantendo a troca segura habilitada. O formulário do site aceita de 6 a 12 caracteres e rejeita valores maiores sem cortar o texto. O teto de 12 é do formulário. A configuração do provedor define o mínimo para o projeto inteiro. O login aceita credenciais anteriores de outros comprimentos. Recomende o uso dos 12 caracteres e mantenha o segundo fator administrativo obrigatório.
 
+## E-mails de autenticação na Brevo
+
+Os quatro modelos ficam em [supabase/templates](../supabase/templates). O arquivo [config.toml](../supabase/config.toml) define os assuntos e usa uma caixa local de teste. Publicar o código do site não altera o SMTP de produção. Mantenha o cadastro aberto no Auth desabilitado e preserve os convites de pacientes por identificador.
+
+| Tela em Authentication → Emails → Templates | Arquivo | Assunto |
+| --- | --- | --- |
+| Invite user | [invite.html](../supabase/templates/invite.html) | Você foi convidado para a equipe Tecido-NO |
+| Reset password | [recovery.html](../supabase/templates/recovery.html) | Redefina sua senha do Tecido-NO |
+| Confirm sign up | [confirmation.html](../supabase/templates/confirmation.html) | Confirme seu cadastro no Tecido-NO |
+| Password changed | [password_changed.html](../supabase/templates/password_changed.html) | Sua senha foi alterada com sucesso |
+
+1. Use o plano gratuito da Brevo. Cadastre **Tecido-NO** como remetente e confirme o endereço na própria caixa de entrada. Sem domínio autenticado, [a Brevo pode substituir o endereço exibido](https://help.brevo.com/hc/en-us/articles/14925263522578-Comply-with-Gmail-Yahoo-and-Microsoft-s-requirements-for-email-senders). Se o provedor bloquear o envio, mantenha o SMTP atual até resolver a validação.
+2. Confira a ativação dos envios transacionais e gere uma chave dedicada ao projeto em [Brevo → SMTP & API](https://app.brevo.com/settings/keys/smtp). Configure o [SMTP no Supabase](https://developers.brevo.com/docs/supabase-smtp-integration) com o endereço verificado, nome **Tecido-NO**, servidor `smtp-relay.brevo.com`, porta `587`, login SMTP e chave SMTP como senha. Não use a senha da caixa de entrada. Mantenha as credenciais fora do Git, do frontend e dos logs.
+3. Em **Authentication → Emails → Templates**, salve os assuntos e o código HTML correspondente. Ative o aviso **Password changed**. Mantenha `{{ .ConfirmationURL }}` nos três botões de ação e evite o rastreamento de links. Verifique se o redirecionamento de convite e recuperação permite exatamente `https://tecido-no-app-inky.vercel.app/redefinir-senha`. Não envie links de acesso ou capturas de mensagens reais a terceiros.
+4. Teste em caixa autorizada. Confira remetente, entrega, pasta de spam, corpo em português e o destino dos botões. A pessoa convidada ainda precisa da concessão explícita de acesso. Se houver falha, restaure a configuração anterior no painel, confira os registros do Auth e o estado da entrega na Brevo.
+
+O teste `node tests/authEmails.local.mjs` roda após `supabase start` no ambiente descartável da CI. Ele cria uma conta sintética, lê o Mailpit local, verifica os links de convite e recuperação e confere o aviso de alteração. O teste estático de confirmação de cadastro preserva a restrição de novas inscrições. A entrega externa precisa ser verificada separadamente.
+
 ## Validação antes da publicação
 
 ```sh
