@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../supabaseClient';
 
-export default function MfaChallenge({ onVerified, onSignOut }) {
+export default function MfaChallenge({ onVerified, onSignOut, auth = supabase.auth, verifyOnly = false }) {
   const [factors, setFactors] = useState(null);
   const [factorId, setFactorId] = useState('');
   const [enrollment, setEnrollment] = useState(null);
@@ -15,7 +15,7 @@ export default function MfaChallenge({ onVerified, onSignOut }) {
     let active = true;
     async function loadFactors() {
       try {
-        const { data, error: loadError } = await supabase.auth.mfa.listFactors();
+        const { data, error: loadError } = await auth.mfa.listFactors();
         if (loadError) throw loadError;
         const verified = (data?.totp || []).filter((factor) => factor.status === 'verified');
         if (active) { setFactors(verified); setFactorId(verified[0]?.id || ''); setError(''); }
@@ -25,22 +25,22 @@ export default function MfaChallenge({ onVerified, onSignOut }) {
     }
     loadFactors();
     return () => { active = false; };
-  }, [retry]);
+  }, [retry, auth]);
 
   const startEnrollment = async () => {
-    if (enrollmentLock.current) return;
+    if (verifyOnly || enrollmentLock.current) return;
     enrollmentLock.current = true;
     setBusy(true); setError(''); setEnrollment(null); setCode('');
     try {
       // Remove only this user's unfinished TOTP enrollments on an explicit restart.
-      const { data, error: listError } = await supabase.auth.mfa.listFactors();
+      const { data, error: listError } = await auth.mfa.listFactors();
       if (listError) throw listError;
       const pending = (data?.all || []).filter((factor) => factor.factor_type === 'totp' && factor.status === 'unverified');
       for (const factor of pending) {
-        const { error: removeError } = await supabase.auth.mfa.unenroll({ factorId: factor.id });
+        const { error: removeError } = await auth.mfa.unenroll({ factorId: factor.id });
         if (removeError) throw removeError;
       }
-      const { data: enrolled, error: enrollError } = await supabase.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Tecido-NO' });
+      const { data: enrolled, error: enrollError } = await auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Tecido-NO' });
       if (enrollError) throw enrollError;
       setEnrollment(enrolled); setFactorId(enrolled.id);
     } catch {
@@ -55,11 +55,11 @@ export default function MfaChallenge({ onVerified, onSignOut }) {
     if (busy || !factorId || !/^\d{6}$/.test(code)) return;
     setBusy(true); setError('');
     try {
-      const { error: verifyError } = await supabase.auth.mfa.challengeAndVerify({ factorId, code });
+      const { error: verifyError } = await auth.mfa.challengeAndVerify({ factorId, code });
       if (verifyError) throw verifyError;
-      const { data, error: levelError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      const { data, error: levelError } = await auth.mfa.getAuthenticatorAssuranceLevel();
       if (levelError || data?.currentLevel !== 'aal2') throw levelError || new Error('assurance');
-      const { error: sessionError } = await supabase.auth.getSession();
+      const { error: sessionError } = await auth.getSession();
       if (sessionError) throw sessionError;
       setCode(''); setEnrollment(null); onVerified();
     } catch (verifyError) {
@@ -74,7 +74,8 @@ export default function MfaChallenge({ onVerified, onSignOut }) {
       <p className="mt-3 mb-6 text-slate-600">Para proteger os dados dos pacientes, confirme o acesso com um aplicativo autenticador.</p>
       {error && <p role="alert" className="p-3 mb-4 rounded-xl bg-rose-50 text-rose-800">{error}</p>}
       {factors === null ? <><p role="status">Carregando autenticadores…</p>{error && <button type="button" onClick={() => setRetry((value) => value + 1)} className="my-4 underline text-indigo-700">Tentar novamente</button>}</> : <>
-        {factors.length === 0 && !enrollment && <div><p className="mb-4">Abra um aplicativo como Google Authenticator, Microsoft Authenticator ou 1Password. Em seguida, configure sua conta abaixo. Guarde o acesso ao autenticador para os próximos logins.</p><button type="button" disabled={busy} onClick={startEnrollment} className="bg-indigo-600 text-white rounded-xl px-4 py-3 disabled:opacity-60">{busy ? 'Preparando…' : 'Configurar autenticador'}</button></div>}
+        {verifyOnly && factors.length === 0 && <p role="alert">Não foi possível localizar o autenticador. Procure a equipe para recuperar o acesso.</p>}
+        {!verifyOnly && factors.length === 0 && !enrollment && <div><p className="mb-4">Abra um aplicativo como Google Authenticator, Microsoft Authenticator ou 1Password. Em seguida, configure sua conta abaixo. Guarde o acesso ao autenticador para os próximos logins.</p><button type="button" disabled={busy} onClick={startEnrollment} className="bg-indigo-600 text-white rounded-xl px-4 py-3 disabled:opacity-60">{busy ? 'Preparando…' : 'Configurar autenticador'}</button></div>}
         {enrollment && <div className="mb-5 space-y-3"><p>Adicione uma conta no autenticador e escaneie este QR code. Não compartilhe a chave.</p><img src={enrollment.totp.qr_code} alt="QR code para configurar seu autenticador Tecido-NO" className="w-52 h-52 mx-auto" /><details><summary className="cursor-pointer text-indigo-700 underline">Não consigo escanear o QR code</summary><p className="mt-2">Digite esta chave no autenticador:</p><code className="block break-all p-3 bg-slate-100 rounded-lg select-all">{enrollment.totp.secret}</code></details></div>}
         {(factors.length > 0 || enrollment) && <form onSubmit={verify} aria-busy={busy} className="space-y-4">
           {factors.length > 1 && <div><label htmlFor="mfa-factor" className="block font-semibold mb-2">Autenticador</label><select id="mfa-factor" value={factorId} disabled={busy} onChange={(event) => setFactorId(event.target.value)} className="border-2 rounded-xl px-3 py-3 w-full">{factors.map((factor, index) => <option key={factor.id} value={factor.id}>{factor.friendly_name || `Autenticador ${index + 1}`}</option>)}</select></div>}
@@ -83,7 +84,7 @@ export default function MfaChallenge({ onVerified, onSignOut }) {
         </form>}
         {enrollment && <button type="button" disabled={busy} onClick={startEnrollment} className="mt-4 min-h-11 underline text-indigo-700">Gerar nova configuração</button>}
       </>}
-      {onSignOut && <button type="button" disabled={busy} onClick={onSignOut} className="mt-6 min-h-11 underline text-slate-600">Sair da conta</button>}
+      {onSignOut && <button type="button" disabled={busy} onClick={onSignOut} className="mt-6 min-h-11 underline text-slate-600">{verifyOnly ? 'Cancelar' : 'Sair da conta'}</button>}
     </main>
   );
 }

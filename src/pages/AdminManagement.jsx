@@ -9,7 +9,7 @@ const actions = {
   suspend: ['Suspender', 'Novas consultas administrativas serão bloqueadas, inclusive nas sessões abertas. Você poderá reativar o acesso.'],
   reactivate: ['Reativar', 'A pessoa voltará a ter as permissões de administrador, incluindo acesso aos pacientes e às fotos.'],
   remove: ['Remover', 'A pessoa perderá a permissão de administrador. A conta, os registros realizados e o histórico serão preservados.'],
-  invite: ['Enviar convite', 'O convite permite criar a conta. Depois da confirmação do e-mail, adicione o endereço novamente para conceder a permissão.'],
+  invite: ['Enviar convite', 'A pessoa terá 10 minutos para digitar o código em “Tenho um convite”. Um novo envio substitui o código anterior. Depois da confirmação do e-mail, adicione o endereço novamente para conceder a permissão.'],
 };
 const eventNames = {
   add: 'Administrador adicionado', suspend: 'Acesso suspenso', reactivate: 'Acesso reativado',

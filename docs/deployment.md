@@ -28,6 +28,10 @@ Consulte [acompanhamento](acompanhamento.md) para emissão de convites, aprovaç
 
 ## Redefinição de senha
 
+Em **Entrar → Esqueci minha senha**, informe o e-mail e selecione **Enviar código**. Se já recebeu a mensagem, selecione **Já tenho um código**. Digite ou cole os seis dígitos do último e-mail de recuperação. Dispositivos compatíveis podem preencher o campo automaticamente. O código vale por 10 minutos a partir do envio e só pode ser usado uma vez. Aguarde 60 segundos para reenviar. A resposta da tela preserva a privacidade de quem tem conta.
+
+Se o autenticador já estiver configurado, confirme também o código do aplicativo antes de trocar a senha. O código do e-mail não substitui o segundo fator. A sessão de redefinição fica em memória, separada do painel. Conclua a troca na mesma aba, sem recarregar a página. Caso perca a sessão após confirmar o código, solicite outro. Entre novamente com a nova senha.
+
 Configure o provedor de e-mail do Supabase Auth com mínimo de 6 caracteres, letras maiúsculas e minúsculas, dígitos e símbolos, mantendo a troca segura habilitada. O formulário do site aceita de 6 a 12 caracteres e rejeita valores maiores sem cortar o texto. O teto de 12 é do formulário. A configuração do provedor define o mínimo para o projeto inteiro. O login aceita credenciais anteriores de outros comprimentos. Recomende o uso dos 12 caracteres e mantenha o segundo fator administrativo obrigatório.
 
 ## E-mails de autenticação na Brevo
@@ -43,10 +47,19 @@ Os quatro modelos ficam em [supabase/templates](../supabase/templates). O arquiv
 
 1. Use o plano gratuito da Brevo. Cadastre **Tecido-NO** como remetente e confirme o endereço na própria caixa de entrada. Sem domínio autenticado, [a Brevo pode substituir o endereço exibido](https://help.brevo.com/hc/en-us/articles/14925263522578-Comply-with-Gmail-Yahoo-and-Microsoft-s-requirements-for-email-senders). Se o provedor bloquear o envio, mantenha o SMTP atual até resolver a validação.
 2. Confira a ativação dos envios transacionais e gere uma chave dedicada ao projeto em [Brevo → SMTP & API](https://app.brevo.com/settings/keys/smtp). Configure o [SMTP no Supabase](https://developers.brevo.com/docs/supabase-smtp-integration) com o endereço verificado, nome **Tecido-NO**, servidor `smtp-relay.brevo.com`, porta `587`, login SMTP e chave SMTP como senha. Não use a senha da caixa de entrada. Mantenha as credenciais fora do Git, do frontend e dos logs.
-3. Em **Authentication → Emails → Templates**, salve os assuntos e o código HTML correspondente. Ative o aviso **Password changed**. Mantenha `{{ .ConfirmationURL }}` nos três botões de ação e evite o rastreamento de links. Verifique se o redirecionamento de convite e recuperação permite exatamente `https://tecido-no-app-inky.vercel.app/redefinir-senha`. Não envie links de acesso ou capturas de mensagens reais a terceiros.
-4. Teste em caixa autorizada. Confira remetente, entrega, pasta de spam, corpo em português e o destino dos botões. A pessoa convidada ainda precisa da concessão explícita de acesso. Se houver falha, restaure a configuração anterior no painel, confira os registros do Auth e o estado da entrega na Brevo.
+3. Na Brevo, em **Configurações → E-mails transacionais → Rastreamento**, ative o [rastreamento anônimo](https://help.brevo.com/hc/en-us/articles/11643306229906-Can-I-anonymize-the-tracking-of-opens-and-clicks-for-my-emails). A Brevo pode continuar contando aberturas e cliques de forma agregada. Os modelos não contêm links de acesso que o provedor possa reescrever. Nunca registre o código, a mensagem completa ou capturas com credenciais.
 
-O teste `node tests/authEmails.local.mjs` roda após `supabase start` no ambiente descartável da CI. Ele cria uma conta sintética, lê o Mailpit local, verifica os links de convite e recuperação e confere o aviso de alteração. O teste estático de confirmação de cadastro preserva a restrição de novas inscrições. A entrega externa precisa ser verificada separadamente.
+### Ativação dos códigos de uso único (OTP)
+
+Coordene o lançamento do site e a atualização do Auth na mesma janela. A versão anterior exige links, e a nova exige códigos. Pause os convites durante a troca e oriente quem recebeu um link antigo a solicitar um novo código.
+
+1. Confirme os três testes de CI e guarde a versão anterior do site, dos modelos e dos parâmetros do Auth para reversão. Depois da migração `admin_management`, aplique [admin_invite_otp_resend](../supabase/migrations/20261231150500_admin_invite_otp_resend.sql). Ela ajusta o intervalo entre convites do superadministrador e preserva as verificações de acesso e a cota por hora.
+2. Em **Authentication → Sign In / Providers → Email**, mantenha o provedor ativo, a confirmação de e-mail e a troca segura de senha. Defina **Email OTP Length** em 6 e **Email OTP Expiration** em 600 segundos. Em **Emails → SMTP Settings**, confira o intervalo mínimo de 60 segundos por usuário. Mantenha o TOTP habilitado e o cadastro público de contas pelo Auth bloqueado.
+3. Em **Authentication → Rate Limits**, configure 30 e-mails por hora no projeto e 10 verificações de token por IP a cada 5 minutos. O [limite do Supabase](https://supabase.com/docs/guides/auth/rate-limits) permite rajadas de requisições. O navegador também pausa as verificações por 5 minutos após 5 erros em 5 minutos. A proteção local complementa os limites do servidor.
+4. Confira na versão publicada as opções **Tenho um convite** e **Já tenho um código**. Em **Authentication → Emails → Templates**, salve os quatro assuntos e o HTML da tabela acima. Preserve `{{ .Token }}` nos modelos de convite, recuperação e confirmação. Ative **Password changed**. Esse aviso não contém código. Reabra os modelos e confirme os valores salvos.
+5. Envie uma recuperação a uma caixa autorizada. Confira no histórico da Brevo o estado **Entregue** e na caixa de destino o remetente, o assunto, os seis dígitos e a ausência de links. Confira também o lixo eletrônico. A entrega ao servidor não garante chegada à caixa de entrada. Use uma conta sintética em homologação para testar convite, segundo fator e troca completa da senha. Nunca solicite o código de outra pessoa.
+
+Se o fluxo falhar, consulte os registros do Auth e da Brevo sem copiar credenciais. Para reverter, restaure em conjunto o site, os modelos e as configurações compatíveis. Se precisar restaurar o intervalo anterior dos convites, reaplique apenas a definição anterior de `private.admin_invite_start` por uma nova migração revisada.
 
 ## Validação antes da publicação
 
@@ -66,7 +79,9 @@ npx --yes supabase@2.121.0 db reset --local --no-seed
 npx --yes supabase@2.121.0 test db --local
 ```
 
-O reset apaga somente a base local indicada por `--local`. A CI executa esses comandos em runner descartável; não utiliza segredos de Supabase ou Vercel. Ela não publica código nem aplica migrações remotas. Os checks são `quality` e `database-security`.
+O reset apaga somente a base local indicada por `--local`. A CI usa ambientes descartáveis sem credenciais de produção. Ela não publica código nem aplica migrações remotas. Os testes são `quality`, `database-security` e `auth-emails`.
+
+O teste [authEmails.local.mjs](../tests/authEmails.local.mjs) usa o Auth e o Mailpit locais. Ele verifica entrega sem links, rejeição de códigos inválidos, vencidos, reutilizados ou usados para outra finalidade, bloqueio de reenvio imediato e impedimento de cadastro público. Também verifica o segundo fator, os avisos de troca, a recusa da senha antiga e a aceitação da nova. Para reproduzir, use o ambiente descartável e os comandos da tarefa `auth-emails` em [ci.yml](../.github/workflows/ci.yml). Nenhum e-mail sai desse ambiente.
 
 ## Ordem da publicação
 
@@ -74,7 +89,7 @@ O reset apaga somente a base local indicada por `--local`. A CI executa esses co
 2. Confirme RLS, grants e privacidade do bucket contra os testes. Aplique as migrações revisadas ao Supabase correto por uma sessão autorizada. Inspecione o plano antes de executá-lo; nunca use `db reset --linked` em produção.
 3. Publique `patient-intake`, `patient-admin`, `patient-portal` e `admin-invite` com `verify_jwt=true`. Os segredos padrão ficam no runtime. Verifique o funcionamento das funções antes de liberar o frontend.
 4. Configure as duas variáveis públicas no ambiente Vercel correspondente e publique o commit pela integração Git. O build é `npm run build`, instalação `npm ci --no-fund` e saída `dist`. Node.js deve usar 24.x.
-5. No Auth do Supabase, confira Site URL, lista exata de redirecionamentos de recuperação e MFA TOTP. Cadastros públicos de contas administrativas devem permanecer desabilitados. Não envie emails de teste a terceiros.
+5. No Auth do Supabase, confira Site URL, lista exata de redirecionamentos e MFA TOTP. Conclua a [ativação dos códigos de uso único](#ativação-dos-códigos-de-uso-único-otp) junto com o frontend. Cadastros públicos de contas administrativas devem permanecer desabilitados. Não envie e-mails de teste a terceiros.
 6. Na homologação, execute um cadastro sintético com e sem imagem; teste erros, cotas e duplicação. Confirme que visitante, usuário comum e administrador sem MFA não conseguem ler, excluir ou obter fotos. Administrador com segundo fator deve conseguir apenas as ações previstas.
 7. Confirme os headers HTTP, navegação direta nas rotas e ausência de erros de CSP. O rewrite SPA original para `/index.html` foi preservado. A CSP bloqueia scripts externos; recursos como toolbar de preview precisam de revisão específica, sem liberar curingas.
 
@@ -85,7 +100,7 @@ Não use dados clínicos reais nos testes. A publicação está concluída somen
 Entre em **Minha área** com o segundo fator. No **Painel da equipe**, abra **Gestão de Administradores**. Somente o superadministrador vê o botão e pode usar as operações abaixo.
 
 1. Confira a identidade da pessoa e digite o e-mail dela. Use **Adicionar administrador** e confira o endereço na confirmação. A permissão inclui leitura, edição e exclusão de registros clínicos e acesso à Central de Treinamento. Contas de paciente, revisores independentes e e-mails sem confirmação não podem ser promovidos.
-2. Se a conta ainda não existir, confirme **Enviar convite**. A pessoa segue o link, cria a senha e avisa o responsável. Volte a adicionar o mesmo e-mail depois da confirmação. O convite por si só não libera dados. O novo administrador precisa configurar o autenticador e confirmar o código.
+2. Se a conta ainda não existir, confirme **Enviar convite**. A pessoa abre **Entrar → Tenho um convite** no site, informa o e-mail e o código mais recente, cria a senha e avisa o responsável. Se o código expirar, somente o superadministrador pode repetir o convite. Volte a adicionar o mesmo e-mail depois da confirmação. O convite por si só não libera dados. O novo administrador precisa configurar o autenticador e confirmar o segundo fator.
 3. **Suspender** bloqueia o acesso administrativo. **Reativar** restaura esse acesso. **Remover** retira a permissão e preserva a conta e o histórico. A conta principal não oferece essas ações. Se a lista mudar em outra aba, atualize e confira a pessoa antes de repetir.
 4. Confira **Último acesso** (último login no Auth), o estado do autenticador TOTP e o **Histórico de alterações**. O histórico mostra data e hora locais, ação, destino e responsável. O botão para carregar alterações anteriores exibe até 20 eventos por vez.
 
@@ -93,7 +108,7 @@ Entre em **Minha área** com o segundo fator. No **Painel da equipe**, abra **Ge
 
 O operador do banco configura a primeira conta uma única vez, fora do código público. Após aplicar a migração `admin_management`, valide o UUID de um administrador existente, ativo, com e-mail confirmado e TOTP verificado. Na mesma transação, marque apenas esse UUID como `superadmin` em `private.admin_users`, renove `revision` e registre `bootstrap` em `private.admin_events` com o identificador e o e-mail da conta. Se já houver um superadministrador, interrompa a operação. Não inclua dados reais no repositório. Não altere o campo interno `auth.users.is_super_admin`.
 
-Configure o [SMTP do Supabase Auth](https://supabase.com/docs/guides/auth/auth-smtp) antes de convidar endereços externos e inclua `https://tecido-no-app-inky.vercel.app/redefinir-senha` nos redirecionamentos permitidos. A função `admin-invite` usa esse destino fixo. O limite local é de uma tentativa por endereço em cinco minutos e dez por hora no total, incluindo falhas. O provedor pode aplicar limites adicionais. O registro de envio indica que o serviço aceitou o pedido. Confira a entrega com o destinatário. Uma solicitação sem resultado registrado exige verificar o histórico antes de repetir.
+Configure o [SMTP do Supabase Auth](https://supabase.com/docs/guides/auth/auth-smtp) antes de convidar endereços externos e inclua `https://tecido-no-app-inky.vercel.app/redefinir-senha` nos redirecionamentos permitidos. A função `admin-invite` envia esse destino fixo ao Auth. O e-mail mostra somente o código e as instruções de acesso. O banco permite uma tentativa de convite por endereço a cada 60 segundos e dez por hora no total, incluindo falhas. O provedor pode aplicar limites adicionais. O registro de envio indica que o serviço aceitou o pedido. Confira a entrega com o destinatário. Uma solicitação sem resultado registrado exige verificar o histórico antes de repetir.
 
 A gestão exige uma sessão ativa com MFA no servidor. As políticas consultam a autorização atual por UUID a cada nova operação. Ao suspender ou remover, o banco bloqueia novas consultas administrativas inclusive com o token anterior. O painel aberto verifica o acesso ao recuperar o foco e a cada 30 segundos enquanto visível. Arquivos já baixados não podem ser recuperados. Se houver suspeita de comprometimento, encerre também as sessões no Auth antes de reativar. Na homologação use somente contas sintéticas e teste suspensão, revogação, recusa de convites sem MFA e proteção da conta principal.
 
@@ -101,4 +116,4 @@ A gestão exige uma sessão ativa com MFA no servidor. As políticas consultam a
 
 Na inspeção de 19/10/2026, `main` apontava para `a77f40798b7feb5e0c0a4b88e060fd750940fe71`, estava com `protected=false` e sem rulesets. O endpoint detalhado de proteção retornou `403 Resource not accessible by integration`; esta integração não administra essas configurações.
 
-Depois de a CI executar e seus nomes serem registrados no GitHub, o proprietário deve proteger `main`: exigir pull request, revisão independente, resolução de conversas e os checks `quality` e `database-security`; restringir force push e exclusão. Revise exceções de bypass. Dependabot abre atualizações semanais de npm e Actions, que continuam sujeitas à revisão. Essa configuração de conta não é aplicada pela presença dos arquivos no repositório.
+Depois que o GitHub registrar as tarefas da CI, o proprietário pode proteger `main` exigindo pull request, revisão independente, resolução de conversas e aprovação de `quality`, `database-security` e `auth-emails`. Restrinja force push e exclusão. Revise exceções de bypass. Dependabot abre atualizações semanais de npm e Actions, que continuam sujeitas à revisão. Essa configuração de conta não é aplicada pela presença dos arquivos no repositório.

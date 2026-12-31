@@ -29,11 +29,11 @@ export async function loadDirectory(client, before) {
 async function sendInvite(client, email) {
   const { data, error } = await client.functions.invoke('admin-invite', { body: { email } });
   if (!error && data?.ok === true) return {
-    kind: 'success', message: 'Convite enviado. Quando a pessoa confirmar o e-mail, adicione o endereço novamente para liberar o acesso.',
+    kind: 'success', message: 'Convite enviado. O código vale por 10 minutos. Se necessário, repita o convite após 60 segundos. Quando a pessoa confirmar o e-mail, adicione o endereço novamente para liberar o acesso.',
   };
   const status = error?.context?.status ?? error?.status;
   if (status === 401 || status === 403) return denied;
-  if (status === 409) return { kind: 'error', message: 'A conta já existe ou o limite de convites foi atingido. Confira o e-mail e tente novamente mais tarde.' };
+  if (status === 409) return { kind: 'error', message: 'Confira se a conta já existe. Aguarde 60 segundos entre convites para o mesmo endereço. O limite total é de 10 por hora.' };
   if (status === 502) return { kind: 'error', message: 'Falha no envio. Verifique a configuração SMTP e o limite de mensagens do provedor.' };
   return unknown;
 }

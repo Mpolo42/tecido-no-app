@@ -44,12 +44,12 @@ async function mailpit(path) {
 }
 
 const seen = new Set();
-async function received(kind) {
+async function received(kind, recipient = email) {
   const template = readFileSync(new URL('../supabase/templates/' + kind + '.html', import.meta.url), 'utf8');
   const subject = template.match(/<title>([^<]+)<\/title>/)[1];
   for (let i = 0; i < 25; i++) {
     const { messages } = await mailpit('/messages');
-    const hit = messages.find(m => !seen.has(m.ID) && m.To.some(t => t.Address === email) && m.Subject === subject);
+    const hit = messages.find(m => !seen.has(m.ID) && m.To.some(t => t.Address === recipient) && m.Subject === subject);
     if (!hit) { await delay(400); continue; }
     seen.add(hit.ID);
     const mail = await mailpit('/message/' + encodeURIComponent(hit.ID));
@@ -131,3 +131,8 @@ await auth('/token?grant_type=password', { email, password }, { reject: 'invalid
 const login = await auth('/token?grant_type=password', { email, password: replacement });
 assert.ok(login.user?.id === invited.user.id && login.access_token, 'New password login');
 console.log('MFA required after recovery. Old password rejected and new password accepted. No external email sent.');
+
+// Reset only the local fixture's resend timestamp before the browser requests its own code.
+cli(['db', 'query', '--local', "update auth.users set recovery_sent_at = now() - interval '61 seconds' where email = '" + email + "'"]);
+const { testOtpBrowser } = await import('./otpBrowser.local.mjs');
+await testOtpBrowser({ anon, auth, service, received, authenticatorCode, email, factor });

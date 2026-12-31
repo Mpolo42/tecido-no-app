@@ -164,6 +164,16 @@ select is(public.admin_invite_start('nonexistent@acesso.tecidono.invalid'),null:
 select is(public.admin_invite_start('bad..address@example.org'),null::uuid,'server rejects malformed invitation target');
 select set_config('test.sent',public.admin_invite_start('invite@example.org')::text,true);
 select is(public.admin_invite_start(' INVITE@example.org '),null::uuid,'rapid repeat invitations are blocked');
+reset role;
+update private.admin_invitations set created_at=now()-interval '59 seconds'
+  where id=current_setting('test.sent')::uuid;
+set local role authenticated;
+select is(public.admin_invite_start('invite@example.org'),null::uuid,'resend blocked at 59 seconds');
+reset role;
+update private.admin_invitations set created_at=now()-interval '60 seconds'
+  where id=current_setting('test.sent')::uuid;
+set local role authenticated;
+select ok(public.admin_invite_start('INVITE@example.org') is not null,'superadmin may resend at 60 seconds');
 select set_config('test.failed',public.admin_invite_start('failed@example.org')::text,true);
 select throws_ok($$select public.admin_invite_finish(current_setting('test.sent')::uuid,true)$$,
   '42501',null,'browser cannot forge dispatch status');
@@ -183,8 +193,8 @@ select is(public.admin_manage('remove','team@example.org',current_setting('test.
 select is(public.admin_manage('suspend','team@example.org',pg_temp.team_revision()),'suspended','new grant may be suspended');
 select is(public.admin_manage('remove','team@example.org',pg_temp.team_revision()),'removed','suspended grant may be revoked');
 select ok(public.admin_invite_start('pending@example.org') is not null,'can resend an unconfirmed invitation');
-select is((select count(public.admin_invite_start('person' || i || '@example.org')) from generate_series(1,7) i),
-  7::bigint,'up to ten email requests per hour including failed deliveries');
+select is((select count(public.admin_invite_start('person' || i || '@example.org')) from generate_series(1,6) i),
+  6::bigint,'up to ten email requests per hour including failed deliveries and resends');
 select is(public.admin_invite_start('overquota@example.org'),null::uuid,'global invitation limit enforced across addresses');
 select is(public.admin_manage('add','team@example.org'),'added','invitation quota does not prevent staff management');
 select is(public.admin_manage('remove','team@example.org',pg_temp.team_revision()),'removed','revocation remains available at quota');
